@@ -29,15 +29,21 @@ struct MediaDetailView: View {
         VideoPlayerType(rawValue: defaultPlayerRaw) ?? .aetherEngine
     }
 
+    private var allRegularEpisodes: [CinemetaEpisode] {
+        (current.videos ?? []).filter { ($0.season ?? 0) > 0 }
+    }
+
+    private var watchedTotal: Int {
+        hubStore.watchedCount(for: current.id, in: allRegularEpisodes)
+    }
+
     private var availableSeasons: [Int] {
-        let seasons = (current.videos ?? [])
-            .compactMap { $0.season }
-            .filter { $0 > 0 }
+        let seasons = allRegularEpisodes.compactMap { $0.season }
         return Array(Set(seasons)).sorted()
     }
 
     private var episodesForSelectedSeason: [CinemetaEpisode] {
-        (current.videos ?? [])
+        allRegularEpisodes
             .filter { $0.season == selectedSeason }
             .sorted { ($0.episode ?? 0) < ($1.episode ?? 0) }
     }
@@ -202,9 +208,38 @@ struct MediaDetailView: View {
                             .lineSpacing(4)
                     }
 
-                    // Seizoenen & Afleveringen (series)
+                    // Voortgangsbalk + Seizoenen & Afleveringen (series)
                     if !availableSeasons.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
+                            // Voortgangsbalk: "Heb X/Y afleveringen bekeken"
+                            let total = max(allRegularEpisodes.count, 1)
+                            let progress = Double(watchedTotal) / Double(total)
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.subheadline)
+                                    .foregroundStyle(watchedTotal > 0 ? Color.green : .secondary)
+                                Text("Heb \(watchedTotal)/\(allRegularEpisodes.count) afleveringen bekeken")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Text("\(Int(progress * 100))%")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(theme.accent)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(theme.cardBackground)
+                            .clipShape(Capsule())
+                            .overlay(
+                                GeometryReader { barGeo in
+                                    Capsule()
+                                        .fill(theme.accent.opacity(0.18))
+                                        .frame(width: barGeo.size.width * CGFloat(min(max(progress, 0), 1)))
+                                }
+                                .allowsHitTesting(false)
+                            )
+
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
                                     ForEach(availableSeasons, id: \.self) { season in
@@ -230,6 +265,11 @@ struct MediaDetailView: View {
                                 HStack(spacing: 14) {
                                     ForEach(episodesForSelectedSeason) { ep in
                                         let epNum = ep.episode ?? 1
+                                        let watched = hubStore.isEpisodeWatched(
+                                            seriesId: current.id,
+                                            season: selectedSeason,
+                                            episode: epNum
+                                        )
                                         Button {
                                             selectedEpisode = epNum
                                             Task { await loadStreams() }
@@ -237,7 +277,15 @@ struct MediaDetailView: View {
                                             EpisodeCardView(
                                                 episode: ep,
                                                 theme: theme,
-                                                isSelected: selectedEpisode == epNum
+                                                isSelected: selectedEpisode == epNum,
+                                                isWatched: watched,
+                                                onToggleWatched: {
+                                                    hubStore.toggleEpisodeWatched(
+                                                        seriesId: current.id,
+                                                        season: selectedSeason,
+                                                        episode: epNum
+                                                    )
+                                                }
                                             )
                                         }
                                         .buttonStyle(.plain)
@@ -458,6 +506,13 @@ struct MediaDetailView: View {
 
     private func playStream(urlString: String, title: String) {
         hubStore.markAsWatched(current)
+        if current.type == "series" {
+            hubStore.markEpisodeWatched(
+                seriesId: current.id,
+                season: selectedSeason,
+                episode: selectedEpisode
+            )
+        }
         activeStreamTitle = title
         PlayerRouter.play(
             urlString: urlString,
@@ -480,6 +535,8 @@ struct EpisodeCardView: View {
     let episode: CinemetaEpisode
     let theme: AppTheme
     var isSelected: Bool = false
+    var isWatched: Bool = false
+    var onToggleWatched: (() -> Void)? = nil
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -497,6 +554,26 @@ struct EpisodeCardView: View {
                     endPoint: .bottom
                 )
             )
+
+            // Groen vinkje rechtsboven (tik om aan/uit te zetten)
+            if let onToggle = onToggleWatched {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button(action: onToggle) {
+                            Image(systemName: isWatched ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(isWatched ? Color.green : Color.white.opacity(0.75))
+                                .padding(6)
+                                .background(Color.black.opacity(0.45))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(8)
+                    }
+                    Spacer()
+                }
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("AFLEVERING \(episode.episode ?? 1)")
