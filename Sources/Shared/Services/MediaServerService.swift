@@ -1,17 +1,5 @@
 import Foundation
 
-struct FetchedStream: Identifiable, Hashable {
-    let id: String
-    let quality: String
-    let badge: String
-    let isBest: Bool
-    let filename: String
-    let provider: String
-    let url: String
-    let isDebrid: Bool
-    let qualityRank: Int
-}
-
 struct StremioStreamResponse: Decodable {
     let streams: [RawStremioStream]?
 
