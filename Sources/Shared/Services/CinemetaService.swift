@@ -1,16 +1,24 @@
 import Foundation
 
-struct MediaItem: Identifiable, Decodable {
+struct MediaItem: Identifiable, Decodable, Hashable {
     let id: String
     let name: String
     let type: String
     let poster: String?
+    let background: String?
     let description: String?
     let releaseInfo: String?
+    let imdbRating: String?
+    let genres: [String]?
+    let runtime: String?
 }
 
 struct CinemetaResponse: Decodable {
     let metas: [MediaItem]
+}
+
+struct CinemetaDetailResponse: Decodable {
+    let meta: MediaItem
 }
 
 @MainActor
@@ -41,6 +49,20 @@ class CinemetaService: ObservableObject {
         } catch {
             print("Cinemeta error (\(type)): \(error)")
             return []
+        }
+    }
+
+    func fetchDetail(type: String, id: String) async -> MediaItem? {
+        guard let url = URL(string: "https://v3-cinemeta.strem.io/meta/\(type)/\(id).json") else {
+            return nil
+        }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let decoded = try JSONDecoder().decode(CinemetaDetailResponse.self, from: data)
+            return decoded.meta
+        } catch {
+            print("Cinemeta detail error: \(error)")
+            return nil
         }
     }
 }
