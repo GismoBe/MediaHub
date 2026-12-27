@@ -124,89 +124,97 @@ struct HeroBannerView: View {
     let theme: AppTheme
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: URL(string: item.background ?? item.poster ?? "")) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                theme.cardBackground
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            .overlay(
-                LinearGradient(
-                    colors: [.clear, theme.background.opacity(0.65), theme.background],
-                    startPoint: .top,
-                    endPoint: .bottom
+        GeometryReader { geo in
+            ZStack(alignment: .bottomLeading) {
+                AsyncImage(url: URL(string: item.background ?? item.poster ?? "")) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } placeholder: {
+                    theme.cardBackground
+                }
+                .frame(width: geo.size.width, height: 360)
+                .clipped()
+                .overlay(
+                    LinearGradient(
+                        colors: [.clear, theme.background.opacity(0.65), theme.background],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
-            )
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text(item.name)
-                    .font(.title.bold())
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-
-                HStack(spacing: 10) {
-                    if let rating = item.imdbRating, !rating.isEmpty {
-                        Label(rating, systemImage: "star.fill")
-                            .font(.caption.bold())
-                            .foregroundStyle(.yellow)
-                    }
-                    if let year = item.releaseInfo, !year.isEmpty {
-                        Text(year)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    Text(item.type.uppercased())
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                }
-
-                if let desc = item.description, !desc.isEmpty {
-                    Text(desc)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(2)
-                }
-
-                HStack(spacing: 12) {
-                    NavigationLink {
-                        MediaDetailView(item: item, cinemeta: cinemeta)
-                    } label: {
-                        Label("Details", systemImage: "play.fill")
-                            .font(.subheadline.bold())
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 10)
-                            .background(theme.accent)
-                            .foregroundStyle(.black)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        hubStore.toggleMyList(item)
-                    } label: {
-                        Label(
-                            hubStore.isInMyList(item) ? "In My List" : "My List",
-                            systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
-                        )
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(Color.white.opacity(0.18))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(item.name)
+                        .font(.title.bold())
                         .foregroundStyle(.white)
-                        .clipShape(Capsule())
+                        .lineLimit(2)
+
+                    HStack(spacing: 10) {
+                        if let rating = item.imdbRating, !rating.isEmpty {
+                            Label(rating, systemImage: "star.fill")
+                                .font(.caption.bold())
+                                .foregroundStyle(.yellow)
+                        }
+                        if let year = item.releaseInfo, !year.isEmpty {
+                            Text(year)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        Text(item.type.uppercased())
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.white.opacity(0.2))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
                     }
-                    .buttonStyle(.plain)
+
+                    if let desc = item.description, !desc.isEmpty {
+                        Text(desc)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(2)
+                    }
+
+                    HStack(spacing: 12) {
+                        NavigationLink {
+                            MediaDetailView(item: item, cinemeta: cinemeta)
+                        } label: {
+                            Label("Details", systemImage: "play.fill")
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                .background(theme.accent)
+                                .foregroundStyle(.black)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            hubStore.toggleMyList(item)
+                        } label: {
+                            Label(
+                                hubStore.isInMyList(item) ? "In My List" : "My List",
+                                systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.18))
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 4)
                 }
-                .padding(.top, 4)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 34)
+                .frame(width: geo.size.width, alignment: .leading)
             }
-            .padding()
-            .padding(.bottom, 18)
+            .frame(width: geo.size.width, height: 360)
+            .clipped()
         }
+        .frame(height: 360)
     }
 }
 
