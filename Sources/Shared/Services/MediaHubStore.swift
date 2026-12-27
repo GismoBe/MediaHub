@@ -51,6 +51,27 @@ class MediaHubStore: ObservableObject {
         myList.contains(where: { $0.id == item.id })
     }
 
+    func addProfile(name: String, colorHex: String, isKids: Bool) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let newProfile = UserProfile(
+            id: UUID().uuidString,
+            name: trimmed,
+            avatarColorHex: colorHex,
+            isKids: isKids
+        )
+        profiles.append(newProfile)
+        activeProfileId = newProfile.id
+    }
+
+    func deleteProfile(_ profile: UserProfile) {
+        guard profiles.count > 1 else { return }
+        profiles.removeAll { $0.id == profile.id }
+        if activeProfileId == profile.id, let first = profiles.first {
+            activeProfileId = first.id
+        }
+    }
+
     func resetHomeRows() {
         homeRows = HomeRowConfig.defaultRows
     }
@@ -101,4 +122,24 @@ extension HomeRowConfig {
         HomeRowConfig(id: "trendingSeries", title: "Trending Series", isEnabled: true),
         HomeRowConfig(id: "topRated", title: "Top Rated", isEnabled: true)
     ]
+}
+
+extension Color {
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var int: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&int)
+        let r, g, b: UInt64
+        switch cleaned.count {
+        case 6:
+            (r, g, b) = (int >> 16, int >> 8 & 0xFF, int & 0xFF)
+        default:
+            (r, g, b) = (45, 212, 191)
+        }
+        self.init(
+            red: Double(r) / 255,
+            green: Double(g) / 255,
+            blue: Double(b) / 255
+        )
+    }
 }
