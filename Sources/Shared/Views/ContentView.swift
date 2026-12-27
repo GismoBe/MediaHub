@@ -193,7 +193,7 @@ struct HeroBannerView: View {
                             hubStore.isInMyList(item) ? "In My List" : "My List",
                             systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
                         )
-                        .font(.subheadline.semibold())
+                        .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .background(Color.white.opacity(0.18))
