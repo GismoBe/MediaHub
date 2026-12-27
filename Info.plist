@@ -11,6 +11,8 @@
     <array>
         <string>infuse</string>
         <string>nativeplayer</string>
+        <string>vlc-x-callback</string>
+        <string>outplayer</string>
     </array>
 </dict>
 </plist>
