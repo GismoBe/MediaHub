@@ -6,9 +6,9 @@ options:
     tvOS: "17.4"
 
 packages:
-  AetherEngine:
-    url: https://github.com/superuser404notfound/AetherEngine
-    exactVersion: 6.89.1
+  KSPlayer:
+    url: https://github.com/kingslay/KSPlayer.git
+    branch: main
 
 targets:
   StreamApp-iOS:
@@ -18,8 +18,8 @@ targets:
       - path: Sources/Shared
       - path: Sources/iOS
     dependencies:
-      - package: AetherEngine
-        product: AetherEngine
+      - package: KSPlayer
+        product: KSPlayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.ios
@@ -38,8 +38,8 @@ targets:
       - path: Sources/Shared
       - path: Sources/tvOS
     dependencies:
-      - package: AetherEngine
-        product: AetherEngine
+      - package: KSPlayer
+        product: KSPlayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.tvos
