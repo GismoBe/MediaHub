@@ -54,15 +54,36 @@ struct DiscoverView: View {
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-    @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
+    @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
+    @AppStorage("hideAnime") private var hideAnime: Bool = false
     @State private var heroIndex = 0
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
+    private func applyFilters(_ items: [MediaItem]) -> [MediaItem] {
+        items.filter { item in
+            if minImdbRating > 0 {
+                let score = Double(item.imdbRating ?? "0") ?? 0
+                if score < minImdbRating { return false }
+            }
+            if hideAnime, let genres = item.genres,
+               genres.contains(where: { $0.localizedCaseInsensitiveContains("anime") }) {
+                return false
+            }
+            if hubStore.activeProfile.isKids, let genres = item.genres {
+                let blocked = ["horror", "crime", "thriller"]
+                if genres.contains(where: { g in blocked.contains(g.lowercased()) }) {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+
     private var heroItems: [MediaItem] {
-        Array(cinemeta.movies.prefix(5))
+        Array(applyFilters(cinemeta.movies).prefix(5))
     }
 
     var body: some View {
@@ -72,7 +93,6 @@ struct DiscoverView: View {
                     ProgressView("Laden...")
                         .frame(maxWidth: .infinity, minHeight: 300)
                 } else {
-                    // Hero Banner Carousel
                     if !heroItems.isEmpty {
                         TabView(selection: $heroIndex) {
                             ForEach(Array(heroItems.enumerated()), id: \.element.id) { idx, item in
@@ -86,9 +106,16 @@ struct DiscoverView: View {
                         .frame(height: 360)
                     }
 
-                    // Dynamic Home Rows
+                    if !hubStore.continueWatching.isEmpty {
+                        PosterRow(
+                            title: "Continue Watching",
+                            items: hubStore.continueWatching,
+                            cinemeta: cinemeta
+                        )
+                    }
+
                     ForEach(hubStore.homeRows.filter { $0.isEnabled }) { row in
-                        let items = itemsForRow(row.id)
+                        let items = applyFilters(itemsForRow(row.id))
                         if !items.isEmpty {
                             PosterRow(title: row.title, items: items, cinemeta: cinemeta)
                         }
@@ -350,7 +377,7 @@ struct SearchView: View {
         .onSubmit(of: .search) {
             runSearch()
         }
-        .onChange(of: query) { _ in
+        .onChange(of: query) {
             if query.isEmpty { results = [] }
         }
     }
