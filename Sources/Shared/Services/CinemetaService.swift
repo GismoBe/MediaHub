@@ -1,6 +1,6 @@
 import Foundation
 
-struct MediaItem: Identifiable, Decodable, Hashable {
+struct MediaItem: Identifiable, Codable, Hashable {
     let id: String
     let name: String
     let type: String
@@ -63,6 +63,33 @@ class CinemetaService: ObservableObject {
         } catch {
             print("Cinemeta detail error: \(error)")
             return nil
+        }
+    }
+
+    func search(query: String) async -> [MediaItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return []
+        }
+
+        async let movieResults = fetchSearch(type: "movie", encodedQuery: encoded)
+        async let seriesResults = fetchSearch(type: "series", encodedQuery: encoded)
+
+        let combined = await (movieResults + seriesResults)
+        return combined
+    }
+
+    private func fetchSearch(type: String, encodedQuery: String) async -> [MediaItem] {
+        guard let url = URL(string: "https://v3-cinemeta.strem.io/catalog/\(type)/top/search=\(encodedQuery).json") else {
+            return []
+        }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let decoded = try JSONDecoder().decode(CinemetaResponse.self, from: data)
+            return Array(decoded.metas.prefix(15))
+        } catch {
+            return []
         }
     }
 }
