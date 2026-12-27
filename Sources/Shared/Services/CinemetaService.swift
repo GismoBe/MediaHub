@@ -1,6 +1,6 @@
 import Foundation
 
-struct VideoEpisode: Identifiable, Codable, Hashable {
+struct CinemetaEpisode: Identifiable, Codable, Hashable {
     let id: String
     let title: String?
     let season: Int?
@@ -38,7 +38,7 @@ struct MediaItem: Identifiable, Codable, Hashable {
     let genres: [String]?
     let runtime: String?
     let cast: [String]?
-    let videos: [VideoEpisode]?
+    let videos: [CinemetaEpisode]?
     let trailers: [TrailerInfo]?
 }
 
