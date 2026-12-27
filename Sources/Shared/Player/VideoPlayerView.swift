@@ -1,5 +1,5 @@
 import SwiftUI
-import KSPlayer
+import AVKit
 
 enum PlayerRouter {
     static func play(
@@ -50,34 +50,36 @@ enum PlayerRouter {
                 }
             }
         case .aetherEngine:
-            // Gebruikt nu KSPlayer als interne all-in-one speler
+            // Tijdelijk via ingebouwde AVPlayer tot Xcode 27 beschikbaar is op GitHub Actions
             onOpenInternal(streamURL)
         }
     }
 }
 
-/// Interne KSPlayer-view (ondersteunt AVPlayer + FFmpeg/Metal, HDR, Dolby en ingebouwde/externe ondertitels).
-/// Behoudt de naam AetherEnginePlayerView zodat DetailView.swift zonder wijzigingen blijft werken.
+/// Interne AVPlayer-view als tijdelijke, stabiele vervanger.
 struct AetherEnginePlayerView: View {
     let url: URL
     let title: String
     var subtitleURL: URL? = nil
 
     @Environment(\.dismiss) var dismiss
-    @StateObject private var playerCoordinator = KSVideoPlayer.Coordinator()
+    @State private var player: AVPlayer?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
 
-            KSVideoPlayer(
-                coordinator: playerCoordinator,
-                url: url,
-                options: makeOptions()
-            )
-            .ignoresSafeArea()
+            if let player {
+                VideoPlayer(player: player)
+                    .ignoresSafeArea()
+            } else {
+                ProgressView("Stream laden...")
+                    .tint(.white)
+                    .foregroundColor(.white)
+            }
 
             Button {
+                player?.pause()
                 dismiss()
             } label: {
                 HStack(spacing: 6) {
@@ -94,19 +96,14 @@ struct AetherEnginePlayerView: View {
             .padding(.leading, 16)
             .padding(.top, 12)
         }
-    }
-
-    private func makeOptions() -> KSOptions {
-        let options = KSOptions()
-        // Combineer hardwarematige AVPlayer (voor Dolby Vision / Atmos) met FFmpeg als fallback
-        options.playerTypes = [KSAVPlayer.self, KSMEPlayer.self]
-        options.isAutoPlay = true
-
-        // Koppel externe ondertitel (bijv. OpenSubtitles .srt / .vtt) als die is meegegeven
-        if let subURL = subtitleURL {
-            options.subtitleDataSource = URLSubtitleDataSource(url: subURL)
+        .onAppear {
+            let avPlayer = AVPlayer(url: url)
+            self.player = avPlayer
+            avPlayer.play()
         }
-
-        return options
+        .onDisappear {
+            player?.pause()
+            player = nil
+        }
     }
 }
