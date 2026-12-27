@@ -18,6 +18,9 @@ class MediaHubStore: ObservableObject {
     @Published var myList: [MediaItem] = [] {
         didSet { saveMyList() }
     }
+    @Published var continueWatching: [MediaItem] = [] {
+        didSet { saveContinueWatching() }
+    }
     @Published var profiles: [UserProfile] = [
         UserProfile(id: "default", name: "Gismo", avatarColorHex: "#2DD4BF", isKids: false),
         UserProfile(id: "kids", name: "Kids", avatarColorHex: "#F59E0B", isKids: true)
@@ -51,6 +54,14 @@ class MediaHubStore: ObservableObject {
         myList.contains(where: { $0.id == item.id })
     }
 
+    func markAsWatched(_ item: MediaItem) {
+        continueWatching.removeAll { $0.id == item.id }
+        continueWatching.insert(item, at: 0)
+        if continueWatching.count > 15 {
+            continueWatching = Array(continueWatching.prefix(15))
+        }
+    }
+
     func addProfile(name: String, colorHex: String, isKids: Bool) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -81,6 +92,10 @@ class MediaHubStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([MediaItem].self, from: data) {
             myList = decoded
         }
+        if let data = UserDefaults.standard.data(forKey: "mh_continueWatching"),
+           let decoded = try? JSONDecoder().decode([MediaItem].self, from: data) {
+            continueWatching = decoded
+        }
         if let data = UserDefaults.standard.data(forKey: "mh_profiles"),
            let decoded = try? JSONDecoder().decode([UserProfile].self, from: data),
            !decoded.isEmpty {
@@ -99,6 +114,12 @@ class MediaHubStore: ObservableObject {
     private func saveMyList() {
         if let data = try? JSONEncoder().encode(myList) {
             UserDefaults.standard.set(data, forKey: "mh_myList")
+        }
+    }
+
+    private func saveContinueWatching() {
+        if let data = try? JSONEncoder().encode(continueWatching) {
+            UserDefaults.standard.set(data, forKey: "mh_continueWatching")
         }
     }
 
