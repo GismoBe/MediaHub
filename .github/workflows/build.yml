@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
@@ -12,10 +16,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Select Xcode 27 (if available)
+      - name: Select Xcode 27
         run: |
-          if [ -d "/Applications/Xcode_27.0.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+          echo "Beschikbare Xcode-versies op deze runner:"
+          ls -d /Applications/Xcode*.app
+          XCODE_27=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_27" ]; then
+            echo "Geselecteerd: $XCODE_27"
+            sudo xcode-select -s "$XCODE_27/Contents/Developer"
+          else
+            echo "Geen Xcode 27 gevonden op deze runner!"
           fi
           xcodebuild -version
 
