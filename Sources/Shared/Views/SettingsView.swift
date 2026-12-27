@@ -145,9 +145,9 @@ struct PreferencesView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white)
                     Picker("Standaard videospeler", selection: $defaultPlayerRaw) {
-                        ForEach(VideoPlayerType.allCases, id: \.self) { player in
-    Text(player.rawValue).tag(player.rawValue)
-}
+                        ForEach(Array(VideoPlayerType.allCases), id: \.rawValue) { player in
+                            Text(player.rawValue).tag(player.rawValue)
+                        }
                     }
                     #if os(tvOS)
                     .pickerStyle(.segmented)
