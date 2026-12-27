@@ -1,109 +1,206 @@
 import SwiftUI
 
-struct DetailView: View {
-    let preview: MetaPreview
-    @ObservedObject var addonManager = AddonManager.shared
-    
-    @State private var detail: MetaDetail?
-    @State private var streams: [StreamItem] = []
-    @State private var isLoadingStreams = false
-    @State private var selectedStreamURL: URL?
-    
+struct MediaDetailView: View {
+    let item: MediaItem
+    @ObservedObject var cinemeta: CinemetaService
+    @Environment(\.openURL) var openURL
+
+    @State private var detailedItem: MediaItem?
+    @State private var selectedPlayer: VideoPlayerType = .aetherEngine
+    @State private var activeStreamURL: URL?
+    @State private var showPlayer = false
+    @State private var showInfoAlert = false
+    @State private var alertMessage = ""
+
+    private var current: MediaItem { detailedItem ?? item }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let bg = detail?.background ?? preview.background ?? preview.poster,
-                   let url = URL(string: bg) {
-                    AsyncImage(url: url) { image in
+            VStack(alignment: .leading, spacing: 20) {
+                // Hero Backdrop + Poster Header
+                ZStack(alignment: .bottomLeading) {
+                    AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
                         image
                             .resizable()
-                            .aspectRatio(16/9, contentMode: .fill)
+                            .scaledToFill()
                     } placeholder: {
-                        Color.gray.opacity(0.2).aspectRatio(16/9, contentMode: .fill)
+                        Color.white.opacity(0.08)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                
-                Text(detail?.name ?? preview.name)
-                    .font(.largeTitle.bold())
-                
-                if let desc = detail?.description ?? preview.description {
-                    Text(desc)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                
-                Divider()
-                
-                Text("Beschikbare Streams")
-                    .font(.title3.bold())
-                
-                if isLoadingStreams {
-                    ProgressView("Streams ophalen...")
-                } else if streams.isEmpty {
-                    Text("Geen directe streams gevonden.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(streams) { stream in
-                        Button {
-                            if let urlStr = stream.url, let url = URL(string: urlStr) {
-                                selectedStreamURL = url
-                            }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(stream.name ?? "Stream")
-                                        .font(.headline)
-                                    Text(stream.displayTitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-                                Spacer()
-                                Image(systemName: "play.circle.fill")
-                                    .font(.title2)
-                            }
-                            .padding()
-                            .background(Color.secondary.opacity(0.15))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(height: 260)
+                    .clipped()
+                    .overlay(
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.85), .black],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+
+                    HStack(alignment: .bottom, spacing: 16) {
+                        AsyncImage(url: URL(string: current.poster ?? "")) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.1))
                         }
-                        .buttonStyle(.plain)
+                        .frame(width: 110, height: 165)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .shadow(radius: 10)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(current.name)
+                                .font(.title2.bold())
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+
+                            HStack(spacing: 8) {
+                                if let rating = current.imdbRating, !rating.isEmpty {
+                                    BadgeView(text: "IMDb \(rating)", icon: "star.fill", color: .yellow)
+                                }
+                                if let year = current.releaseInfo, !year.isEmpty {
+                                    BadgeView(text: year, icon: nil, color: .white.opacity(0.2))
+                                }
+                                if let runtime = current.runtime, !runtime.isEmpty {
+                                    BadgeView(text: runtime, icon: "clock", color: .white.opacity(0.2))
+                                }
+                            }
+                        }
+                    }
+                    .padding()
+                }
+
+                VStack(alignment: .leading, spacing: 16) {
+                    if let genres = current.genres, !genres.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(genres, id: \.self) { genre in
+                                    Text(genre)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Color.white.opacity(0.12))
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+                    }
+
+                    // Speler Keuze
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("VIDEOSPELER")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+
+                        Picker("Speler", selection: $selectedPlayer) {
+                            ForEach(VideoPlayerType.allCases) { player in
+                                Text(player.rawValue).tag(player)
+                            }
+                        }
+                        #if os(tvOS)
+                        .pickerStyle(.segmented)
+                        #else
+                        .pickerStyle(.menu)
+                        #endif
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.white.opacity(0.08))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+
+                    // Afspeelknop
+                    Button {
+                        let demoStream = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+                        PlayerRouter.play(
+                            urlString: demoStream,
+                            title: current.name,
+                            engine: selectedPlayer,
+                            openURL: openURL,
+                            onOpenInternal: { url in
+                                activeStreamURL = url
+                                showPlayer = true
+                            },
+                            onExternalUnavailable: { message in
+                                alertMessage = message
+                                showInfoAlert = true
+                            }
+                        )
+                    } label: {
+                        HStack {
+                            Image(systemName: "play.fill")
+                            Text("Afspelen met \(selectedPlayer.rawValue)")
+                                .font(.headline)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    #if os(tvOS)
+                    .buttonStyle(.card)
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
+
+                    if let description = current.description, !description.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("VERHAAL")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text(description)
+                                .font(.body)
+                                .foregroundStyle(.white.opacity(0.9))
+                                .lineSpacing(4)
+                        }
                     }
                 }
+                .padding(.horizontal)
             }
-            .padding()
+            .padding(.bottom, 32)
         }
-        .navigationTitle(preview.name)
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle(current.name)
+        #if !os(tvOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .task {
-            await loadData()
+            if let fetched = await cinemeta.fetchDetail(type: item.type, id: item.id) {
+                detailedItem = fetched
+            }
         }
-        .fullScreenCover(item: $selectedStreamURL) { url in
-            VideoPlayerView(url: url)
-        }
-    }
-    
-    private func loadData() async {
-        isLoadingStreams = true
-        for addon in addonManager.addons {
-            if detail == nil, addon.manifest.types.contains(preview.type) {
-                detail = try? await AddonClient.shared.fetchMeta(
-                    baseURL: addon.baseURL,
-                    type: preview.type,
-                    id: preview.id
+        .fullScreenCover(isPresented: $showPlayer) {
+            if let url = activeStreamURL {
+                AetherEnginePlayerView(
+                    url: url,
+                    title: current.name
                 )
             }
-            if let found = try? await AddonClient.shared.fetchStreams(
-                baseURL: addon.baseURL,
-                type: preview.type,
-                id: preview.id
-            ) {
-                streams.append(contentsOf: found)
-            }
         }
-        isLoadingStreams = false
+        .alert("Externe speler niet geopend", isPresented: $showInfoAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(alertMessage)
+        }
     }
 }
 
-extension URL: @retroactive Identifiable {
-    public var id: String { absoluteString }
+struct BadgeView: View {
+    let text: String
+    let icon: String?
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon = icon {
+                Image(systemName: icon)
+                    .font(.caption2)
+            }
+            Text(text)
+                .font(.caption2.weight(.bold))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color == .yellow ? color.opacity(0.2) : color)
+        .foregroundStyle(color == .yellow ? .yellow : .white)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
 }
