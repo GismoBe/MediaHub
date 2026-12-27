@@ -3,6 +3,11 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var cinemeta = CinemetaService()
     @StateObject private var sourcesStore = StreamingSourcesStore()
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+
+    private var theme: AppTheme {
+        AppTheme(rawValue: appThemeRaw) ?? .mediaHub
+    }
 
     var body: some View {
         TabView {
@@ -10,14 +15,21 @@ struct ContentView: View {
                 DiscoverView(cinemeta: cinemeta)
             }
             .tabItem {
-                Label("Discover", systemImage: "film")
+                Label("Home", systemImage: "house")
             }
 
             NavigationStack {
-                StreamingSourcesView()
+                SearchPlaceholderView()
             }
             .tabItem {
-                Label("Sources", systemImage: "server.rack")
+                Label("Search", systemImage: "magnifyingglass")
+            }
+
+            NavigationStack {
+                MyListPlaceholderView()
+            }
+            .tabItem {
+                Label("My List", systemImage: "bookmark")
             }
 
             NavigationStack {
@@ -27,6 +39,7 @@ struct ContentView: View {
                 Label("Settings", systemImage: "gearshape")
             }
         }
+        .tint(theme.accent)
         .environmentObject(sourcesStore)
         .preferredColorScheme(.dark)
         .task {
@@ -37,6 +50,11 @@ struct ContentView: View {
 
 struct DiscoverView: View {
     @ObservedObject var cinemeta: CinemetaService
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+
+    private var theme: AppTheme {
+        AppTheme(rawValue: appThemeRaw) ?? .mediaHub
+    }
 
     var body: some View {
         ScrollView {
@@ -51,6 +69,7 @@ struct DiscoverView: View {
             }
             .padding(.vertical)
         }
+        .background(theme.background.ignoresSafeArea())
         .navigationTitle("MediaHub")
     }
 }
@@ -128,5 +147,49 @@ struct PosterCard: View {
                 .frame(width: 150, alignment: .leading)
                 .foregroundStyle(.white)
         }
+    }
+}
+
+struct SearchPlaceholderView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 40))
+                .foregroundStyle(theme.accent)
+            Text("Search")
+                .font(.title3.bold())
+                .foregroundStyle(.white)
+            Text("Wordt in Stap 2 gekoppeld aan Cinemeta.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Search")
+    }
+}
+
+struct MyListPlaceholderView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "bookmark")
+                .font(.system(size: 40))
+                .foregroundStyle(theme.accent)
+            Text("My List")
+                .font(.title3.bold())
+                .foregroundStyle(.white)
+            Text("Opgeslagen films en series komen hier in Stap 2.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("My List")
     }
 }
