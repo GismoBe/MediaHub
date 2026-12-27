@@ -1,17 +1,5 @@
 import Foundation
 
-struct FetchedStream: Identifiable, Hashable {
-    let id: String
-    let quality: String
-    let badge: String
-    let isBest: Bool
-    let filename: String
-    let provider: String
-    let url: String
-    let isDebrid: Bool
-    let qualityRank: Int
-}
-
 struct StremioStreamResponse: Decodable {
     let streams: [RawStremioStream]?
 
@@ -26,14 +14,17 @@ struct StremioStreamResponse: Decodable {
 
 @MainActor
 enum StreamFetcherService {
-    /// Haalt echte streams op uit alle ingeschakelde ingebouwde en eigen Stremio-addons.
     static func fetchStreams(
         type: String,
         imdbId: String,
+        title: String = "",
         season: Int? = nil,
         episode: Int? = nil,
         store: StreamingSourcesStore
     ) async -> [FetchedStream] {
+        // 1. Eigen mediaservers (Plex / Jellyfin / WebDAV) komen altijd bovenaan
+        let serverStreams = title.isEmpty ? [] : await MediaServerService.fetchOwnServerStreams(title: title, store: store)
+
         let activeAddons = (store.builtInAddons + store.customAddons)
             .filter { $0.isEnabled && $0.id != "opensubtitles" }
 
@@ -45,7 +36,7 @@ enum StreamFetcherService {
         }
 
         let debridProvider = activeDebrid(from: store)
-        var collected: [FetchedStream] = []
+        var collected: [FetchedStream] = serverStreams
 
         await withTaskGroup(of: [FetchedStream].self) { group in
             for addon in activeAddons {
@@ -53,11 +44,16 @@ enum StreamFetcherService {
                     addon: addon,
                     type: type,
                     targetId: targetId,
-                    debrid: debridProvider
+                    debrid: debridProvider,
+                    store: store
                 ) else { continue }
 
                 group.addTask {
-                    await fetchFromAddon(url: streamURL, providerName: addon.name, isDebridConfigured: debridProvider != nil)
+                    await fetchFromAddon(
+                        url: streamURL,
+                        providerName: addon.name,
+                        isDebridConfigured: debridProvider != nil
+                    )
                 }
             }
 
@@ -66,16 +62,14 @@ enum StreamFetcherService {
             }
         }
 
-        // Sorteer op hoogste kwaliteit (4K eerst, daarna 1080p, 720p, overig)
         let sorted = collected.sorted { $0.qualityRank > $1.qualityRank }
 
-        // Markeer de allerbeste stream met "★ Best Quality"
         return sorted.enumerated().map { idx, item in
-            let isBest = (idx == 0)
+            let isBest = (idx == 0 && !sorted.isEmpty)
             return FetchedStream(
                 id: item.id,
                 quality: item.quality,
-                badge: isBest ? "★ Best Quality" : (item.isDebrid ? "DEBRID" : "STREAM"),
+                badge: isBest ? "★ Best Quality" : item.badge,
                 isBest: isBest,
                 filename: item.filename,
                 provider: item.provider,
@@ -88,21 +82,22 @@ enum StreamFetcherService {
 
     private struct DebridConfig {
         let key: String
-        let paramName: String // "torbox", "realdebrid", "alldebrid", "premiumize"
+        let paramName: String
+        let cometService: String
     }
 
     private static func activeDebrid(from store: StreamingSourcesStore) -> DebridConfig? {
         let tb = store.torboxKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !tb.isEmpty { return DebridConfig(key: tb, paramName: "torbox") }
+        if !tb.isEmpty { return DebridConfig(key: tb, paramName: "torbox", cometService: "torbox") }
 
         let rd = store.realDebridKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !rd.isEmpty { return DebridConfig(key: rd, paramName: "realdebrid") }
+        if !rd.isEmpty { return DebridConfig(key: rd, paramName: "realdebrid", cometService: "realdebrid") }
 
         let ad = store.allDebridKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !ad.isEmpty { return DebridConfig(key: ad, paramName: "alldebrid") }
+        if !ad.isEmpty { return DebridConfig(key: ad, paramName: "alldebrid", cometService: "alldebrid") }
 
         let pm = store.premiumizeKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !pm.isEmpty { return DebridConfig(key: pm, paramName: "premiumize") }
+        if !pm.isEmpty { return DebridConfig(key: pm, paramName: "premiumize", cometService: "premiumize") }
 
         return nil
     }
@@ -111,27 +106,60 @@ enum StreamFetcherService {
         addon: StremioAddonItem,
         type: String,
         targetId: String,
-        debrid: DebridConfig?
+        debrid: DebridConfig?,
+        store: StreamingSourcesStore
     ) -> URL? {
         var base = addon.manifestURL
         if base.hasSuffix("/manifest.json") {
             base = String(base.dropLast("/manifest.json".count))
         }
-        while base.hasSuffix("/") {
-            base.removeLast()
-        }
+        while base.hasSuffix("/") { base.removeLast() }
 
-        // Voor ingebouwde debrid-addons voegen we de API-key toe aan het pad
-        if addon.isBuiltIn, let d = debrid {
+        if addon.isBuiltIn {
             switch addon.id {
-            case "torrentio":
-                base = "\(base)/\(d.paramName)=\(d.key)"
-            case "torrentsdb":
-                base = "\(base)/\(d.paramName)=\(d.key)"
-            case "comet", "mediafusion":
-                // Comet / MediaFusion gebruiken een base64-configuratie of eigen manifest-URL
-                // Als de gebruiker een eigen geconfigureerde URL in "Your add-ons" zet, wordt die direct gebruikt.
-                break
+            case "torrentio", "torrentsdb":
+                if let d = debrid {
+                    base = "\(base)/\(d.paramName)=\(d.key)"
+                }
+
+            case "comet":
+                if let d = debrid {
+                    let config: [String: Any] = [
+                        "debridService": d.cometService,
+                        "debridApiKey": d.key,
+                        "cachedOnly": true,
+                        "maxResultsPerResolution": 3
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: config) {
+                        let b64 = data.base64EncodedString()
+                        base = "\(base)/\(b64)"
+                    }
+                }
+
+            case "mediafusion":
+                if let d = debrid {
+                    let config: [String: Any] = [
+                        "streaming_provider": [
+                            "service": d.cometService,
+                            "token": d.key
+                        ]
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: config) {
+                        let b64 = data.base64EncodedString()
+                        base = "\(base)/\(b64)"
+                    }
+                }
+
+            case "easynews":
+                let user = store.easynewsUser.trimmingCharacters(in: .whitespacesAndNewlines)
+                let pass = store.easynewsPass.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !user.isEmpty && !pass.isEmpty {
+                    let raw = "username=\(user)&password=\(pass)"
+                    if let enc = raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) {
+                        base = "\(base)/\(enc)"
+                    }
+                }
+
             default:
                 break
             }
@@ -147,7 +175,7 @@ enum StreamFetcherService {
     ) async -> [FetchedStream] {
         do {
             var request = URLRequest(url: url)
-            request.timeoutInterval = 10
+            request.timeoutInterval = 12
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 return []
