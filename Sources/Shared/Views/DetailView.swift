@@ -4,15 +4,18 @@ struct MediaDetailView: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
     @Environment(\.openURL) var openURL
+    @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
 
     @State private var detailedItem: MediaItem?
-    @State private var selectedPlayer: VideoPlayerType = .aetherEngine
     @State private var activeStreamURL: URL?
     @State private var showPlayer = false
     @State private var showInfoAlert = false
     @State private var alertMessage = ""
 
     private var current: MediaItem { detailedItem ?? item }
+    private var selectedPlayer: VideoPlayerType {
+        VideoPlayerType(rawValue: defaultPlayerRaw) ?? .aetherEngine
+    }
 
     var body: some View {
         ScrollView {
@@ -84,29 +87,7 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // Speler Keuze
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("VIDEOSPELER")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-
-                        Picker("Speler", selection: $selectedPlayer) {
-                            ForEach(VideoPlayerType.allCases) { player in
-                                Text(player.rawValue).tag(player)
-                            }
-                        }
-                        #if os(tvOS)
-                        .pickerStyle(.segmented)
-                        #else
-                        .pickerStyle(.menu)
-                        #endif
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-
-                    // Afspeelknop
+                    // Directe Afspeelknop met standaardspeler uit Settings
                     Button {
                         let demoStream = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
                         PlayerRouter.play(
@@ -126,7 +107,7 @@ struct MediaDetailView: View {
                     } label: {
                         HStack {
                             Image(systemName: "play.fill")
-                            Text("Afspelen met \(selectedPlayer.rawValue)")
+                            Text("Afspelen")
                                 .font(.headline)
                         }
                         .frame(maxWidth: .infinity)
@@ -140,6 +121,10 @@ struct MediaDetailView: View {
                     #else
                     .buttonStyle(.plain)
                     #endif
+
+                    Text("Standaardspeler: \(selectedPlayer.rawValue) (aan te passen in Settings)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
 
                     if let description = current.description, !description.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
