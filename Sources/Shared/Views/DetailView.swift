@@ -5,6 +5,7 @@ struct MediaDetailView: View {
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
     @EnvironmentObject var sourcesStore: StreamingSourcesStore
+    @StateObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) var openURL
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
@@ -12,7 +13,9 @@ struct MediaDetailView: View {
     @AppStorage("useOpenSubtitlesAddon") private var useOpenSubtitlesAddon: Bool = true
 
     @State private var detailedItem: MediaItem?
+    @State private var tmdbCast: [TMDBCastMember] = []
     @State private var subtitles: [SubtitleTrack] = []
+    @State private var selectedSubtitleURL: URL?
     @State private var fetchedStreams: [FetchedStream] = []
     @State private var isLoadingStreams = false
     @State private var selectedSeason: Int = 1
@@ -208,10 +211,9 @@ struct MediaDetailView: View {
                             .lineSpacing(4)
                     }
 
-                    // Voortgangsbalk + Seizoenen & Afleveringen (series)
+                    // Voortgangsbalk + Seizoenen & Afleveringen
                     if !availableSeasons.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            // Voortgangsbalk: "Heb X/Y afleveringen bekeken"
                             let total = max(allRegularEpisodes.count, 1)
                             let progress = Double(watchedTotal) / Double(total)
 
@@ -295,7 +297,7 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // Echte Sources-lijst via StreamFetcherService
+                    // Echte Sources-lijst met downloadknop
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(current.type == "series" ? "Sources · S\(selectedSeason)E\(selectedEpisode)" : "Sources")
@@ -317,7 +319,7 @@ struct MediaDetailView: View {
                                 .background(theme.cardBackground)
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         } else if fetchedStreams.isEmpty {
-                            Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key (zoals TorBox of Real-Debrid) hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
+                            Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .padding()
@@ -326,13 +328,13 @@ struct MediaDetailView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         } else {
                             ForEach(fetchedStreams) { source in
-                                Button {
-                                    let playTitle = current.type == "series"
-                                        ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                        : current.name
-                                    playStream(urlString: source.url, title: playTitle)
-                                } label: {
-                                    HStack(spacing: 12) {
+                                HStack(spacing: 12) {
+                                    Button {
+                                        let playTitle = current.type == "series"
+                                            ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                            : current.name
+                                        playStream(urlString: source.url, title: playTitle)
+                                    } label: {
                                         VStack(alignment: .leading, spacing: 5) {
                                             HStack(spacing: 8) {
                                                 Text(source.quality)
@@ -358,48 +360,132 @@ struct MediaDetailView: View {
                                                 .font(.caption2)
                                                 .foregroundStyle(.secondary)
                                         }
-
-                                        Spacer()
-
-                                        Image(systemName: "play")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(theme.accent)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     }
-                                    .padding(14)
-                                    .background(theme.cardBackground)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 16)
-                                            .stroke(source.isBest ? theme.accent : Color.white.opacity(0.08), lineWidth: source.isBest ? 1.5 : 1)
-                                    )
+                                    .buttonStyle(.plain)
+
+                                    HStack(spacing: 10) {
+                                        // Downloadknop voor offline opslaan
+                                        Button {
+                                            downloadManager.downloadStream(
+                                                urlString: source.url,
+                                                suggestedName: source.filename
+                                            )
+                                        } label: {
+                                            Group {
+                                                if downloadManager.downloadingURLs.contains(source.url) {
+                                                    ProgressView()
+                                                        .scaleEffect(0.75)
+                                                        .tint(theme.accent)
+                                                } else if downloadManager.downloadedURLs.contains(source.url) {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .font(.subheadline)
+                                                        .foregroundStyle(.green)
+                                                } else {
+                                                    Image(systemName: "arrow.down.to.line")
+                                                        .font(.subheadline)
+                                                        .foregroundStyle(.white.opacity(0.75))
+                                                }
+                                            }
+                                            .frame(width: 32, height: 32)
+                                            .background(Color.white.opacity(0.08))
+                                            .clipShape(Circle())
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        // Afspeelknop
+                                        Button {
+                                            let playTitle = current.type == "series"
+                                                ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                                : current.name
+                                            playStream(urlString: source.url, title: playTitle)
+                                        } label: {
+                                            Image(systemName: "play")
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(theme.accent)
+                                                .frame(width: 28, height: 32)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
-                                .buttonStyle(.plain)
+                                .padding(14)
+                                .background(theme.cardBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16)
+                                        .stroke(source.isBest ? theme.accent : Color.white.opacity(0.08), lineWidth: source.isBest ? 1.5 : 1)
+                                )
                             }
                         }
                     }
 
-                    // OpenSubtitles-resultaten
+                    // OpenSubtitles-resultaten (tik om actieve ondertitel te kiezen)
                     if useOpenSubtitlesAddon && !subtitles.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             MHSectionHeader(title: "Subtitles (OpenSubtitles v3)")
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    ForEach(subtitles.prefix(6)) { sub in
-                                        Text(sub.lang.uppercased())
-                                            .font(.caption2.bold())
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 6)
-                                            .background(theme.cardBackground)
-                                            .foregroundStyle(theme.accent)
-                                            .clipShape(Capsule())
+                                    ForEach(subtitles.prefix(8)) { sub in
+                                        let isSelected = selectedSubtitleURL?.absoluteString == sub.url
+                                        Button {
+                                            selectedSubtitleURL = URL(string: sub.url)
+                                        } label: {
+                                            Text(sub.lang.uppercased())
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 6)
+                                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                                .foregroundStyle(isSelected ? .black : theme.accent)
+                                                .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Cast-rij
-                    if let cast = current.cast, !cast.isEmpty {
+                    // Cast-rij (echte TMDB-foto's + rolnaam, fallback naar Cinemeta-initialen)
+                    if !tmdbCast.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            MHSectionHeader(title: "Cast")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 14) {
+                                    ForEach(tmdbCast) { actor in
+                                        VStack(spacing: 5) {
+                                            AsyncImage(url: actor.profileURL) { image in
+                                                image.resizable().scaledToFill()
+                                            } placeholder: {
+                                                Circle()
+                                                    .fill(theme.cardBackground)
+                                                    .overlay(
+                                                        Text(initials(for: actor.name))
+                                                            .font(.headline)
+                                                            .foregroundStyle(theme.accent)
+                                                    )
+                                            }
+                                            .frame(width: 64, height: 64)
+                                            .clipShape(Circle())
+
+                                            Text(actor.name)
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(.white)
+                                                .lineLimit(1)
+                                                .frame(width: 72)
+
+                                            if !actor.character.isEmpty {
+                                                Text(actor.character)
+                                                    .font(.system(size: 10))
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                                    .frame(width: 72)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if let cast = current.cast, !cast.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             MHSectionHeader(title: "Cast")
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -462,14 +548,20 @@ struct MediaDetailView: View {
                     selectedSeason = firstSeason
                 }
             }
-            await loadStreams()
+            async let castLoad = TMDBService.fetchCast(imdbId: item.id, type: item.type)
+            async let streamsLoad: Void = loadStreams()
             if useOpenSubtitlesAddon {
                 subtitles = await OpenSubtitlesService.fetchSubtitles(
                     type: item.type,
                     imdbId: item.id,
                     preferredLanguage: subtitlesLanguage
                 )
+                if let firstSub = subtitles.first {
+                    selectedSubtitleURL = URL(string: firstSub.url)
+                }
             }
+            tmdbCast = await castLoad
+            _ = await streamsLoad
         }
         .fullScreenCover(isPresented: $showPlayer) {
             if let url = activeStreamURL {
@@ -492,6 +584,7 @@ struct MediaDetailView: View {
         fetchedStreams = await StreamFetcherService.fetchStreams(
             type: current.type,
             imdbId: current.id,
+            title: current.name,
             season: current.type == "series" ? selectedSeason : nil,
             episode: current.type == "series" ? selectedEpisode : nil,
             store: sourcesStore
@@ -513,9 +606,11 @@ struct MediaDetailView: View {
                 episode: selectedEpisode
             )
         }
+        // Gebruik lokaal gedownload bestand als dat er al is
+        let finalURLString = downloadManager.localFileURL(for: urlString)?.absoluteString ?? urlString
         activeStreamTitle = title
         PlayerRouter.play(
-            urlString: urlString,
+            urlString: finalURLString,
             title: title,
             engine: selectedPlayer,
             openURL: openURL,
@@ -555,7 +650,6 @@ struct EpisodeCardView: View {
                 )
             )
 
-            // Groen vinkje rechtsboven (tik om aan/uit te zetten)
             if let onToggle = onToggleWatched {
                 VStack {
                     HStack {
