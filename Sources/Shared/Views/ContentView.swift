@@ -19,6 +19,13 @@ struct ContentView: View {
             .tabItem {
                 Label("Sources", systemImage: "server.rack")
             }
+
+            NavigationStack {
+                SettingsView()
+            }
+            .tabItem {
+                Label("Settings", systemImage: "gearshape")
+            }
         }
         .environmentObject(sourcesStore)
         .preferredColorScheme(.dark)
