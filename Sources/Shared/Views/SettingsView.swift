@@ -72,7 +72,12 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
 
-                MHCardRow(icon: "captions.bubble", title: "Subtitles", value: subtitlesLanguage, showChevron: false, theme: theme)
+                NavigationLink {
+                    SubtitlesSettingsView()
+                } label: {
+                    MHCardRow(icon: "captions.bubble", title: "Subtitles", value: subtitlesLanguage, theme: theme)
+                }
+                .buttonStyle(.plain)
 
                 NavigationLink {
                     SwitchProfileView()
@@ -289,6 +294,66 @@ struct HomeRowsView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Home rows")
+    }
+}
+
+struct SubtitlesSettingsView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
+    @AppStorage("useOpenSubtitlesAddon") private var useOpenSubtitlesAddon: Bool = true
+    @AppStorage("openSubtitlesApiKey") private var openSubtitlesApiKey: String = ""
+
+    private let languages = ["Off", "Nederlands", "English", "Français", "Deutsch", "Español"]
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                MHSectionHeader(title: "Standaard taal")
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker("Ondertiteltaal", selection: $subtitlesLanguage) {
+                        ForEach(languages, id: \.self) { lang in
+                            Text(lang).tag(lang)
+                        }
+                    }
+                    #if os(tvOS)
+                    .pickerStyle(.inline)
+                    #else
+                    .pickerStyle(.menu)
+                    #endif
+                    .tint(theme.accent)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                MHSectionHeader(title: "OpenSubtitles")
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("OpenSubtitles v3 (Stremio addon)", isOn: $useOpenSubtitlesAddon)
+                        .tint(theme.accent)
+                        .foregroundStyle(.white)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Text("OpenSubtitles API-key (optioneel)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    SecureField("Plak API-key voor hogere limieten", text: $openSubtitlesApiKey)
+                        .padding(10)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Subtitles")
     }
 }
 
