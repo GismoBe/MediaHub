@@ -21,6 +21,10 @@ class MediaHubStore: ObservableObject {
     @Published var continueWatching: [MediaItem] = [] {
         didSet { saveContinueWatching() }
     }
+    /// Bewaart bekeken afleveringen als sleutels: "imdbId:season:episode"
+    @Published var watchedEpisodes: Set<String> = [] {
+        didSet { saveWatchedEpisodes() }
+    }
     @Published var profiles: [UserProfile] = [
         UserProfile(id: "default", name: "Gismo", avatarColorHex: "#2DD4BF", isKids: false),
         UserProfile(id: "kids", name: "Kids", avatarColorHex: "#F59E0B", isKids: true)
@@ -62,6 +66,35 @@ class MediaHubStore: ObservableObject {
         }
     }
 
+    // MARK: - Afleveringen bijhouden
+    private func episodeKey(seriesId: String, season: Int, episode: Int) -> String {
+        "\(seriesId):\(season):\(episode)"
+    }
+
+    func isEpisodeWatched(seriesId: String, season: Int, episode: Int) -> Bool {
+        watchedEpisodes.contains(episodeKey(seriesId: seriesId, season: season, episode: episode))
+    }
+
+    func markEpisodeWatched(seriesId: String, season: Int, episode: Int) {
+        watchedEpisodes.insert(episodeKey(seriesId: seriesId, season: season, episode: episode))
+    }
+
+    func toggleEpisodeWatched(seriesId: String, season: Int, episode: Int) {
+        let key = episodeKey(seriesId: seriesId, season: season, episode: episode)
+        if watchedEpisodes.contains(key) {
+            watchedEpisodes.remove(key)
+        } else {
+            watchedEpisodes.insert(key)
+        }
+    }
+
+    func watchedCount(for seriesId: String, in episodes: [CinemetaEpisode]) -> Int {
+        episodes.filter { ep in
+            guard let s = ep.season, let e = ep.episode else { return false }
+            return isEpisodeWatched(seriesId: seriesId, season: s, episode: e)
+        }.count
+    }
+
     func addProfile(name: String, colorHex: String, isKids: Bool) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -96,6 +129,9 @@ class MediaHubStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([MediaItem].self, from: data) {
             continueWatching = decoded
         }
+        if let savedWatched = UserDefaults.standard.stringArray(forKey: "mh_watchedEpisodes") {
+            watchedEpisodes = Set(savedWatched)
+        }
         if let data = UserDefaults.standard.data(forKey: "mh_profiles"),
            let decoded = try? JSONDecoder().decode([UserProfile].self, from: data),
            !decoded.isEmpty {
@@ -121,6 +157,10 @@ class MediaHubStore: ObservableObject {
         if let data = try? JSONEncoder().encode(continueWatching) {
             UserDefaults.standard.set(data, forKey: "mh_continueWatching")
         }
+    }
+
+    private func saveWatchedEpisodes() {
+        UserDefaults.standard.set(Array(watchedEpisodes), forKey: "mh_watchedEpisodes")
     }
 
     private func saveProfiles() {
