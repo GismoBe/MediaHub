@@ -1,0 +1,98 @@
+import Foundation
+
+struct TMDBCastMember: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let character: String
+    let profileURL: URL?
+}
+
+@MainActor
+enum TMDBService {
+    /// Zet je eigen TMDB v3 API-key hier neer (of sla hem op in UserDefaults onder "mh_tmdbApiKey").
+    static var apiKey: String {
+        UserDefaults.standard.string(forKey: "mh_tmdbApiKey")?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    static func fetchCast(imdbId: String, type: String) async -> [TMDBCastMember] {
+        guard !apiKey.isEmpty else { return [] }
+
+        // 1. Vind TMDB-ID via IMDb-ID
+        guard let findURL = URL(string: "https://api.themoviedb.org/3/find/\(imdbId)?api_key=\(apiKey)&external_source=imdb_id") else {
+            return []
+        }
+
+        do {
+            let (findData, _) = try await URLSession.shared.data(from: findURL)
+            let findDecoded = try JSONDecoder().decode(TMDBFindResponse.self, from: findData)
+
+            let tmdbId: Int?
+            let endpointType: String
+            if type == "series" {
+                tmdbId = findDecoded.tvResults?.first?.id
+                endpointType = "tv"
+            } else {
+                tmdbId = findDecoded.movieResults?.first?.id
+                endpointType = "movie"
+            }
+
+            guard let id = tmdbId,
+                  let creditsURL = URL(string: "https://api.themoviedb.org/3/\(endpointType)/\(id)/credits?api_key=\(apiKey)") else {
+                return []
+            }
+
+            // 2. Haal cast + foto's + rolnaam op
+            let (creditsData, _) = try await URLSession.shared.data(from: creditsURL)
+            let creditsDecoded = try JSONDecoder().decode(TMDBCreditsResponse.self, from: creditsData)
+
+            return (creditsDecoded.cast ?? []).prefix(15).map { member in
+                let photoURL: URL?
+                if let path = member.profilePath, !path.isEmpty {
+                    photoURL = URL(string: "https://image.tmdb.org/t/p/w185\(path)")
+                } else {
+                    photoURL = nil
+                }
+                return TMDBCastMember(
+                    id: member.id,
+                    name: member.name,
+                    character: member.character ?? "",
+                    profileURL: photoURL
+                )
+            }
+        } catch {
+            print("TMDB error: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    private struct TMDBFindResponse: Decodable {
+        let movieResults: [TMDBIdItem]?
+        let tvResults: [TMDBIdItem]?
+
+        enum CodingKeys: String, CodingKey {
+            case movieResults = "movie_results"
+            case tvResults = "tv_results"
+        }
+    }
+
+    private struct TMDBIdItem: Decodable {
+        let id: Int
+    }
+
+    private struct TMDBCreditsResponse: Decodable {
+        let cast: [TMDBRawCast]?
+    }
+
+    private struct TMDBRawCast: Decodable {
+        let id: Int
+        let name: String
+        let character: String?
+        let profilePath: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, character
+            case profilePath = "profile_path"
+        }
+    }
+}
