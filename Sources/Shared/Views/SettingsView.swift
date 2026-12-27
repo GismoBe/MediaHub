@@ -14,18 +14,18 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                // Profielkaart
+                // Profielkaart bovenaan
                 NavigationLink {
                     SwitchProfileView()
                 } label: {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(theme.accent.opacity(0.2))
+                                .fill(Color(hex: hubStore.activeProfile.avatarColorHex).opacity(0.25))
                                 .frame(width: 52, height: 52)
                             Text(String(hubStore.activeProfile.name.prefix(1)).uppercased())
                                 .font(.title2.bold())
-                                .foregroundStyle(theme.accent)
+                                .foregroundStyle(Color(hex: hubStore.activeProfile.avatarColorHex))
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
@@ -127,6 +127,8 @@ struct PreferencesView: View {
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
     @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
     @AppStorage("playTrailers") private var playTrailers: Bool = false
+    @AppStorage("hideAnime") private var hideAnime: Bool = false
+    @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
 
     private let qualities = ["Best available", "4K", "1080p", "720p"]
     private let languages = ["Off", "Nederlands", "English", "Français"]
@@ -159,7 +161,7 @@ struct PreferencesView: View {
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
-                MHSectionHeader(title: "Quality & Subtitles")
+                MHSectionHeader(title: "Quality & Filters")
 
                 VStack(spacing: 14) {
                     HStack {
@@ -183,6 +185,27 @@ struct PreferencesView: View {
                         }
                         .tint(theme.accent)
                     }
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Minimum IMDb-score")
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Text(minImdbRating == 0 ? "Uit" : String(format: "%.1f+", minImdbRating))
+                                .foregroundStyle(theme.accent)
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        Slider(value: $minImdbRating, in: 0...9, step: 0.5)
+                            .tint(theme.accent)
+                    }
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle("Verberg Anime", isOn: $hideAnime)
+                        .tint(theme.accent)
+                        .foregroundStyle(.white)
                 }
                 .padding(16)
                 .background(theme.cardBackground)
@@ -360,6 +383,12 @@ struct SubtitlesSettingsView: View {
 struct SwitchProfileView: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @State private var showAddProfile = false
+    @State private var newName = ""
+    @State private var newIsKids = false
+    @State private var selectedColorHex = "#2DD4BF"
+
+    private let colorOptions = ["#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
@@ -368,37 +397,127 @@ struct SwitchProfileView: View {
                 MHSectionHeader(title: "Who's watching?")
 
                 ForEach(hubStore.profiles) { profile in
-                    Button {
-                        hubStore.activeProfileId = profile.id
-                    } label: {
-                        HStack(spacing: 14) {
-                            Circle()
-                                .fill(theme.accent.opacity(0.2))
-                                .frame(width: 44, height: 44)
-                                .overlay(
-                                    Text(String(profile.name.prefix(1)).uppercased())
-                                        .font(.headline)
+                    HStack(spacing: 14) {
+                        Button {
+                            hubStore.activeProfileId = profile.id
+                        } label: {
+                            HStack(spacing: 14) {
+                                Circle()
+                                    .fill(Color(hex: profile.avatarColorHex).opacity(0.25))
+                                    .frame(width: 44, height: 44)
+                                    .overlay(
+                                        Text(String(profile.name.prefix(1)).uppercased())
+                                            .font(.headline)
+                                            .foregroundStyle(Color(hex: profile.avatarColorHex))
+                                    )
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(profile.name)
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                    Text(profile.isKids ? "Kids" : "Standard")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if hubStore.activeProfileId == profile.id {
+                                    Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(theme.accent)
-                                )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name)
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                Text(profile.isKids ? "Kids" : "Standard")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if hubStore.activeProfileId == profile.id {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(theme.accent)
+                                }
                             }
                         }
-                        .padding(16)
-                        .background(theme.cardBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .buttonStyle(.plain)
+
+                        if hubStore.profiles.count > 1 {
+                            Button(role: .destructive) {
+                                hubStore.deleteProfile(profile)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.red.opacity(0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(16)
+                    .background(theme.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+
+                // Nieuw profiel toevoegen
+                if showAddProfile {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Nieuw profiel")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+
+                        TextField("Naam", text: $newName)
+                            .padding(10)
+                            .background(Color.white.opacity(0.06))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .foregroundStyle(.white)
+
+                        HStack(spacing: 10) {
+                            ForEach(colorOptions, id: \.self) { hex in
+                                Circle()
+                                    .fill(Color(hex: hex))
+                                    .frame(width: 28, height: 28)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.white, lineWidth: selectedColorHex == hex ? 2 : 0)
+                                    )
+                                    .onTapGesture {
+                                        selectedColorHex = hex
+                                    }
+                            }
+                        }
+
+                        Toggle("Kids profiel", isOn: $newIsKids)
+                            .tint(theme.accent)
+                            .foregroundStyle(.white)
+
+                        HStack(spacing: 10) {
+                            Button("Annuleer") {
+                                showAddProfile = false
+                                newName = ""
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.1))
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+
+                            Button("Opslaan") {
+                                hubStore.addProfile(name: newName, colorHex: selectedColorHex, isKids: newIsKids)
+                                showAddProfile = false
+                                newName = ""
+                                newIsKids = false
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(theme.accent)
+                            .foregroundStyle(.black)
+                            .font(.subheadline.weight(.semibold))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .padding(16)
+                    .background(theme.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(.top, 6)
+                } else {
+                    Button {
+                        showAddProfile = true
+                    } label: {
+                        Label("Profiel toevoegen", systemImage: "plus.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.accent)
+                            .frame(maxWidth: .infinity)
+                            .padding(14)
+                            .background(theme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
+                    .padding(.top, 6)
                 }
             }
             .padding()
