@@ -567,7 +567,8 @@ struct MediaDetailView: View {
             if let url = activeStreamURL {
                 AetherEnginePlayerView(
                     url: url,
-                    title: activeStreamTitle
+                    title: activeStreamTitle,
+                    subtitleURL: selectedSubtitleURL
                 )
             }
         }
@@ -606,7 +607,6 @@ struct MediaDetailView: View {
                 episode: selectedEpisode
             )
         }
-        // Gebruik lokaal gedownload bestand als dat er al is
         let finalURLString = downloadManager.localFileURL(for: urlString)?.absoluteString ?? urlString
         activeStreamTitle = title
         PlayerRouter.play(
