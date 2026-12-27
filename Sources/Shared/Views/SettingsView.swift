@@ -275,7 +275,7 @@ struct HomeRowsView: View {
                     hubStore.resetHomeRows()
                 } label: {
                     Text("Reset naar standaard")
-                        .font(.subheadline.semibold())
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.accent)
                         .frame(maxWidth: .infinity)
                         .padding(14)
