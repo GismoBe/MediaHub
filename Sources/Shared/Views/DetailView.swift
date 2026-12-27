@@ -134,7 +134,10 @@ struct MediaDetailView: View {
                     HStack(spacing: 10) {
                         Button {
                             if let best = fetchedStreams.first {
-                                playStream(urlString: best.url, title: current.name)
+                                let playTitle = current.type == "series"
+                                    ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                    : current.name
+                                playStream(urlString: best.url, title: playTitle)
                             }
                         } label: {
                             Label(fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play", systemImage: "play")
@@ -244,7 +247,7 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // Echte Sources-lijst
+                    // Echte Sources-lijst via StreamFetcherService
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(current.type == "series" ? "Sources · S\(selectedSeason)E\(selectedEpisode)" : "Sources")
