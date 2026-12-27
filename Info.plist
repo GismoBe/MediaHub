@@ -7,5 +7,10 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>infuse</string>
+        <string>nativeplayer</string>
+    </array>
 </dict>
 </plist>
