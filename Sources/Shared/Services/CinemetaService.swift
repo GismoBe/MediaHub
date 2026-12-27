@@ -1,5 +1,31 @@
 import Foundation
 
+struct VideoEpisode: Identifiable, Codable, Hashable {
+    let id: String
+    let title: String?
+    let season: Int?
+    let episode: Int?
+    let released: String?
+    let overview: String?
+    let thumbnail: String?
+
+    var displayTitle: String {
+        if let t = title, !t.isEmpty { return t }
+        if let ep = episode { return "Aflevering \(ep)" }
+        return "Aflevering"
+    }
+
+    var formattedDate: String? {
+        guard let raw = released, !raw.isEmpty else { return nil }
+        return String(raw.prefix(10))
+    }
+}
+
+struct TrailerInfo: Codable, Hashable {
+    let source: String?
+    let type: String?
+}
+
 struct MediaItem: Identifiable, Codable, Hashable {
     let id: String
     let name: String
@@ -11,6 +37,9 @@ struct MediaItem: Identifiable, Codable, Hashable {
     let imdbRating: String?
     let genres: [String]?
     let runtime: String?
+    let cast: [String]?
+    let videos: [VideoEpisode]?
+    let trailers: [TrailerInfo]?
 }
 
 struct CinemetaResponse: Decodable {
@@ -76,8 +105,7 @@ class CinemetaService: ObservableObject {
         async let movieResults = fetchSearch(type: "movie", encodedQuery: encoded)
         async let seriesResults = fetchSearch(type: "series", encodedQuery: encoded)
 
-        let combined = await (movieResults + seriesResults)
-        return combined
+        return await (movieResults + seriesResults)
     }
 
     private func fetchSearch(type: String, encodedQuery: String) async -> [MediaItem] {
