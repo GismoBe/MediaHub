@@ -17,7 +17,7 @@ class PlayerRouter {
         engine: VideoPlayerType,
         openURL: OpenURLAction,
         onOpenInternal: (URL) -> Void,
-        onExternalUnavailable: (String) -> Void
+        onExternalUnavailable: @escaping (String) -> Void
     ) {
         guard let encodedURL = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let streamURL = URL(string: urlString) else {
