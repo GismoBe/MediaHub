@@ -5,11 +5,6 @@ options:
     iOS: "17.4"
     tvOS: "17.4"
 
-packages:
-  KSPlayer:
-    url: https://github.com/kingslay/KSPlayer.git
-    from: 2.3.0
-
 targets:
   StreamApp-iOS:
     type: application
@@ -17,9 +12,6 @@ targets:
     sources:
       - path: Sources/Shared
       - path: Sources/iOS
-    dependencies:
-      - package: KSPlayer
-        product: KSPlayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.ios
@@ -37,9 +29,6 @@ targets:
     sources:
       - path: Sources/Shared
       - path: Sources/tvOS
-    dependencies:
-      - package: KSPlayer
-        product: KSPlayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.tvos
