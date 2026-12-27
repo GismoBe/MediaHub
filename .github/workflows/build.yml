@@ -1,0 +1,57 @@
+name: Build iOS & tvOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build iOS (Unsigned)
+        run: |
+          xcodebuild -project StreamApp.xcodeproj \
+            -scheme StreamApp-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/iOS \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          mkdir -p Payload
+          cp -r build/iOS/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r StreamApp-iOS.ipa Payload
+          rm -rf Payload
+
+      - name: Build tvOS (Unsigned)
+        run: |
+          xcodebuild -project StreamApp.xcodeproj \
+            -scheme StreamApp-tvOS \
+            -configuration Release \
+            -sdk appletvos \
+            -derivedDataPath build/tvOS \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          mkdir -p Payload
+          cp -r build/tvOS/Build/Products/Release-appletvos/*.app Payload/
+          zip -r StreamApp-tvOS.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamApp-IPAs
+          path: |
+            StreamApp-iOS.ipa
+            StreamApp-tvOS.ipa
