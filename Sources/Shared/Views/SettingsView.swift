@@ -14,7 +14,14 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Settings")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                    .padding(.bottom, 6)
+                #endif
+
                 // Profielkaart bovenaan
                 NavigationLink {
                     SwitchProfileView()
@@ -46,7 +53,11 @@ struct SettingsView: View {
                     .background(theme.cardBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 // WATCHING
                 MHSectionHeader(title: "Watching")
@@ -56,49 +67,77 @@ struct SettingsView: View {
                 } label: {
                     MHCardRow(icon: "slider.horizontal.3", title: "Preferences", value: preferredQuality, theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     DesignView()
                 } label: {
                     MHCardRow(icon: "paintpalette", title: "Design", value: theme.rawValue, theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     HomeRowsView()
                 } label: {
                     MHCardRow(icon: "list.bullet.rectangle", title: "Home rows", value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) active", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     SubtitlesSettingsView()
                 } label: {
                     MHCardRow(icon: "captions.bubble", title: "Subtitles", value: subtitlesLanguage, theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     DownloadsView()
                 } label: {
                     MHCardRow(icon: "arrow.down.circle", title: "Downloads", value: "Offline", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     SwitchProfileView()
                 } label: {
                     MHCardRow(icon: "person.2", title: "Switch profile", value: hubStore.activeProfile.name, theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     ProfileProtectionView()
                 } label: {
                     MHCardRow(icon: "lock.shield", title: "Profile protection", value: profilePinEnabled ? "Aan" : "Uit", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 // PLAYBACK
                 MHSectionHeader(title: "Playback")
@@ -115,7 +154,11 @@ struct SettingsView: View {
                         theme: theme
                     )
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 // SOURCES AND ACCOUNTS
                 MHSectionHeader(title: "Sources and accounts")
@@ -125,26 +168,48 @@ struct SettingsView: View {
                 } label: {
                     MHCardRow(icon: "server.rack", title: "Streaming sources", value: "Debrid & Addons", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     ConnectedAccountsView()
                 } label: {
                     MHCardRow(icon: "link", title: "Connected accounts", value: "Trakt / Simkl", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 NavigationLink {
                     LinkDevicesView()
                 } label: {
                     MHCardRow(icon: "rectangle.connected.to.line.below", title: "Link devices", value: "Sync", theme: theme)
                 }
+                #if os(tvOS)
+                .buttonStyle(.card)
+                #else
                 .buttonStyle(.plain)
+                #endif
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Settings")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -153,7 +218,14 @@ struct ExternalPlayerView: View {
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
 
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-    private let columns = [GridItem(.adaptive(minimum: 120), spacing: 10)]
+
+    private var columns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 220), spacing: 18)]
+        #else
+        [GridItem(.adaptive(minimum: 120), spacing: 10)]
+        #endif
+    }
 
     private var externalPlayers: [VideoPlayerType] {
         VideoPlayerType.allCases.filter { $0 != .aetherEngine }
@@ -161,7 +233,13 @@ struct ExternalPlayerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
+                #if os(tvOS)
+                Text("Videospeler")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Intern (In-app)")
 
                 let isInternalSelected = defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
@@ -177,16 +255,20 @@ struct ExternalPlayerView: View {
                             Image(systemName: "checkmark.circle.fill")
                         }
                     }
-                    .padding(14)
+                    .padding(16)
                     .background(isInternalSelected ? theme.accent : theme.cardBackground)
                     .foregroundStyle(isInternalSelected ? Color.black : Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
+                #if os(tvOS)
+                .buttonStyle(.bordered)
+                #else
                 .buttonStyle(.plain)
+                #endif
 
                 MHSectionHeader(title: "Extern (Andere app)")
 
-                LazyVGrid(columns: columns, spacing: 10) {
+                LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(externalPlayers, id: \.rawValue) { player in
                         let isSelected = defaultPlayerRaw == player.rawValue
                         Button {
@@ -195,10 +277,10 @@ struct ExternalPlayerView: View {
                             Text(player.rawValue)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .padding(.horizontal, 12)
+                                .padding(.horizontal, 16)
                                 .background(isSelected ? theme.accent : theme.cardBackground)
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
@@ -207,7 +289,11 @@ struct ExternalPlayerView: View {
                                         .stroke(isSelected ? Color.clear : Color.white.opacity(0.1), lineWidth: 1)
                                 )
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.bordered)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                 }
 
@@ -216,10 +302,20 @@ struct ExternalPlayerView: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Videospeler")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -268,13 +364,23 @@ struct PreferencesView: View {
         hiddenLanguagesRaw = set.sorted().joined(separator: ",")
     }
 
-    private let chipColumns = [
-        GridItem(.adaptive(minimum: 90), spacing: 8)
-    ]
+    private var chipColumns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 190), spacing: 16)]
+        #else
+        [GridItem(.adaptive(minimum: 105), spacing: 8)]
+        #endif
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 20) {
+                #if os(tvOS)
+                Text("Preferences")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "What to show")
 
                 VStack(spacing: 14) {
@@ -302,7 +408,7 @@ struct PreferencesView: View {
 
                 MHSectionHeader(title: "Minimum rating")
 
-                HStack(spacing: 8) {
+                HStack(spacing: 12) {
                     ForEach(ratingOptions, id: \.1) { option in
                         let isSelected = minImdbRating == option.1
                         Button {
@@ -310,40 +416,52 @@ struct PreferencesView: View {
                         } label: {
                             Text(option.0)
                                 .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 16)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
                                 .background(isSelected ? theme.accent : theme.cardBackground)
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.bordered)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                     Spacer()
                 }
 
                 MHSectionHeader(title: "Hide languages")
 
-                LazyVGrid(columns: chipColumns, spacing: 8) {
+                LazyVGrid(columns: chipColumns, spacing: 12) {
                     ForEach(allHideLanguages, id: \.self) { lang in
                         let isHidden = hiddenLanguagesSet.contains(lang)
                         Button {
                             toggleLanguage(lang)
                         } label: {
                             Text(lang)
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 10)
                                 .background(isHidden ? theme.accent : theme.cardBackground)
                                 .foregroundStyle(isHidden ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.bordered)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                 }
 
                 MHSectionHeader(title: "Playback")
 
-                HStack(spacing: 8) {
+                HStack(spacing: 12) {
                     ForEach(qualities, id: \.self) { q in
                         let isSelected = preferredQuality == q
                         Button {
@@ -351,13 +469,19 @@ struct PreferencesView: View {
                         } label: {
                             Text(q)
                                 .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 14)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
                                 .background(isSelected ? theme.accent : theme.cardBackground)
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.bordered)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                     Spacer()
                 }
@@ -419,10 +543,20 @@ struct PreferencesView: View {
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Preferences")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -432,7 +566,13 @@ struct DesignView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Design")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Kies een thema")
 
                 ForEach(AppTheme.allCases) { item in
@@ -476,13 +616,27 @@ struct DesignView: View {
                                 .stroke(appThemeRaw == item.rawValue ? currentTheme.accent : Color.clear, lineWidth: 1.5)
                         )
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.card)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                 }
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(currentTheme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Design")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -507,7 +661,13 @@ struct HomeRowsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Home rows")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Startscherm rijen & volgorde")
 
                 ForEach(hubStore.homeRows.indices, id: \.self) { index in
@@ -520,7 +680,11 @@ struct HomeRowsView: View {
                                     .font(.caption.bold())
                                     .foregroundStyle(index == 0 ? .secondary.opacity(0.4) : theme.accent)
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                             .disabled(index == 0)
 
                             Button {
@@ -530,7 +694,11 @@ struct HomeRowsView: View {
                                     .font(.caption.bold())
                                     .foregroundStyle(index == hubStore.homeRows.count - 1 ? .secondary.opacity(0.4) : theme.accent)
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                             .disabled(index == hubStore.homeRows.count - 1)
                         }
 
@@ -554,13 +722,27 @@ struct HomeRowsView: View {
                         .background(theme.cardBackground)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
+                #if os(tvOS)
+                .buttonStyle(.bordered)
+                #else
                 .buttonStyle(.plain)
+                #endif
                 .padding(.top, 8)
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Home rows")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -596,7 +778,12 @@ struct SubtitlesSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                // Intro & Toggle
+                #if os(tvOS)
+                Text("Subtitles")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 VStack(alignment: .leading, spacing: 12) {
                     Text("When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video.")
                         .font(.subheadline)
@@ -614,7 +801,6 @@ struct SubtitlesSettingsView: View {
                 }
 
                 if subtitlesEnabled {
-                    // LANGUAGE
                     VStack(alignment: .leading, spacing: 12) {
                         sectionHeader("LANGUAGE")
                         FlowChipGrid(
@@ -624,7 +810,6 @@ struct SubtitlesSettingsView: View {
                         )
                     }
 
-                    // SUBTITLE STYLE + Live Preview
                     VStack(alignment: .leading, spacing: 12) {
                         sectionHeader("SUBTITLE STYLE")
 
@@ -649,22 +834,12 @@ struct SubtitlesSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    // Size
                     optionCard(title: "Size", items: sizes, selection: $selectedSize)
-
-                    // Colour
                     optionCard(title: "Colour", items: colors, selection: $selectedColor)
-
-                    // Outline
                     optionCard(title: "Outline", items: outlines, selection: $selectedOutline)
-
-                    // Background
                     optionCard(title: "Background", items: backgrounds, selection: $selectedBackground)
-
-                    // Position
                     optionCard(title: "Position", items: positions, selection: $selectedPosition)
 
-                    // OPENSUBTITLES ACCOUNT
                     VStack(alignment: .leading, spacing: 12) {
                         sectionHeader("OPENSUBTITLES ACCOUNT")
 
@@ -698,18 +873,30 @@ struct SubtitlesSettingsView: View {
                                     .foregroundStyle(.white)
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
                     }
                 }
             }
-            .padding()
+            .padding(tvOSPadding)
             .padding(.bottom, 32)
         }
-        .background(theme.background.ignoresSafeArea())
-        .navigationTitle("Subtitles")
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
         #if !os(tvOS)
+        .navigationTitle("Subtitles")
         .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
         #endif
     }
 
@@ -727,7 +914,7 @@ struct SubtitlesSettingsView: View {
                 .foregroundStyle(.secondary)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: 12) {
                     ForEach(items, id: \.self) { item in
                         let isSelected = selection.wrappedValue == item
                         Button {
@@ -737,23 +924,27 @@ struct SubtitlesSettingsView: View {
                         } label: {
                             Text(item)
                                 .font(.subheadline.weight(isSelected ? .bold : .medium))
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                                 .background(isSelected ? theme.accent : Color.white.opacity(0.08))
                                 .foregroundStyle(isSelected ? .black : .white)
                                 .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.bordered)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                 }
-                .padding(10)
+                .padding(12)
             }
             .background(theme.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 
-    // MARK: - Live Preview Helpers
     private var previewFontSize: CGFloat {
         switch selectedSize {
         case "Small": return 14
@@ -800,15 +991,19 @@ struct SubtitlesSettingsView: View {
     }
 }
 
-/// Flow-grid voor de taal-chips
 private struct FlowChipGrid: View {
     let items: [String]
     @Binding var selection: String
     let theme: AppTheme
 
     var body: some View {
-        let columns = [GridItem(.adaptive(minimum: 95), spacing: 8)]
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+        #if os(tvOS)
+        let columns = [GridItem(.adaptive(minimum: 220), spacing: 14)]
+        #else
+        let columns = [GridItem(.adaptive(minimum: 110), spacing: 8)]
+        #endif
+
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             ForEach(items, id: \.self) { item in
                 let isSelected = selection == item
                 Button {
@@ -819,7 +1014,7 @@ private struct FlowChipGrid: View {
                     Text(item)
                         .font(.subheadline.weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: true, vertical: false)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
@@ -827,7 +1022,11 @@ private struct FlowChipGrid: View {
                         .foregroundStyle(isSelected ? .black : .white)
                         .clipShape(Capsule())
                 }
+                #if os(tvOS)
+                .buttonStyle(.bordered)
+                #else
                 .buttonStyle(.plain)
+                #endif
             }
         }
     }
@@ -844,50 +1043,68 @@ struct DownloadsView: View {
 
     var body: some View {
         ScrollView {
-            if downloadedList.isEmpty {
-                VStack(spacing: 14) {
-                    Spacer(minLength: 100)
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 48))
-                        .foregroundStyle(theme.accent.opacity(0.8))
-                    Text("Nog geen downloads")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text("Films en afleveringen die je offline opslaat verschijnen hier.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(downloadedList, id: \.self) { urlString in
-                        let localURL = downloadManager.localFileURL(for: urlString)
-                        HStack(spacing: 12) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(localURL?.lastPathComponent ?? "Offline video")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                Text("Beschikbaar offline")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Downloads")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
+                if downloadedList.isEmpty {
+                    VStack(spacing: 14) {
+                        Spacer(minLength: 100)
+                        Image(systemName: "arrow.down.circle")
+                            .font(.system(size: 48))
+                            .foregroundStyle(theme.accent.opacity(0.8))
+                        Text("Nog geen downloads")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Text("Films en afleveringen die je offline opslaat verschijnen hier.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(downloadedList, id: \.self) { urlString in
+                            let localURL = downloadManager.localFileURL(for: urlString)
+                            HStack(spacing: 12) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.green)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(localURL?.lastPathComponent ?? "Offline video")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text("Beschikbaar offline")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
                             }
-                            Spacer()
+                            .padding(14)
+                            .background(theme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        .padding(14)
-                        .background(theme.cardBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                 }
-                .padding()
             }
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Downloads")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -900,7 +1117,13 @@ struct ProfileProtectionView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Profile protection")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Pincode-beveiliging")
 
                 VStack(alignment: .leading, spacing: 14) {
@@ -937,7 +1160,12 @@ struct ProfileProtectionView: View {
                                 .background(theme.accent)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.accent)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
 
                         if !profilePinCode.isEmpty {
                             Text("Status: pincode ingesteld")
@@ -950,10 +1178,20 @@ struct ProfileProtectionView: View {
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Profile protection")
+        #endif
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -965,7 +1203,13 @@ struct LinkDevicesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Link devices")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Send from this device")
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -1012,206 +1256,31 @@ struct LinkDevicesView: View {
                             .background(theme.accent)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.accent)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                 }
                 .padding(16)
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Link devices")
-    }
-}
-
-struct UnusedStreamingSourcesView: View {
-    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-
-    // Debrid API keys
-    @AppStorage("realDebridApiKey") private var realDebridKey: String = ""
-    @AppStorage("torBoxApiKey") private var torBoxKey: String = ""
-    @AppStorage("allDebridApiKey") private var allDebridKey: String = ""
-    @AppStorage("premiumizeApiKey") private var premiumizeKey: String = ""
-    @AppStorage("easynewsCredentials") private var easynewsKey: String = ""
-
-    // Eigen media servers
-    @AppStorage("plexServerUrl") private var plexUrl: String = ""
-    @AppStorage("jellyfinServerUrl") private var jellyfinUrl: String = ""
-    @AppStorage("webDavUrl") private var webDavUrl: String = ""
-
-    // Ingebouwde add-ons
-    @AppStorage("addonTorrentio") private var addonTorrentio: Bool = true
-    @AppStorage("addonComet") private var addonComet: Bool = true
-    @AppStorage("addonEasynews") private var addonEasynews: Bool = false
-    @AppStorage("addonTorrentsDB") private var addonTorrentsDB: Bool = false
-    @AppStorage("addonPeerflix") private var addonPeerflix: Bool = false
-
-    // Eigen Stremio add-ons (komma-gescheiden URL's)
-    @AppStorage("customStremioAddons") private var customAddonsRaw: String = ""
-    @State private var newAddonUrl: String = ""
-
-    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-
-    private var customAddons: [String] {
-        customAddonsRaw.split(separator: "\n").map { String($0) }.filter { !$0.isEmpty }
+        #endif
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                // Debrid-accounts
-                MHSectionHeader(title: "Debrid accounts")
-
-                VStack(spacing: 12) {
-                    DebridKeyRow(title: "Real-Debrid", key: $realDebridKey, theme: theme)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    DebridKeyRow(title: "TorBox", key: $torBoxKey, theme: theme)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    DebridKeyRow(title: "AllDebrid", key: $allDebridKey, theme: theme)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    DebridKeyRow(title: "Premiumize", key: $premiumizeKey, theme: theme)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    DebridKeyRow(title: "Easynews", key: $easynewsKey, theme: theme)
-                }
-                .padding(16)
-                .background(theme.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-
-                // Media servers
-                MHSectionHeader(title: "Your media servers")
-
-                VStack(spacing: 12) {
-                    ServerFieldRow(title: "Plex", placeholder: "http://192.168.1.x:32400", text: $plexUrl)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    ServerFieldRow(title: "Jellyfin / Emby", placeholder: "http://192.168.1.x:8096", text: $jellyfinUrl)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    ServerFieldRow(title: "WebDAV folder", placeholder: "https://server/webdav", text: $webDavUrl)
-                }
-                .padding(16)
-                .background(theme.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-
-                // Built-in add-ons
-                MHSectionHeader(title: "Built-in add-ons")
-
-                VStack(spacing: 14) {
-                    Toggle("Torrentio", isOn: $addonTorrentio).tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("Comet", isOn: $addonComet).tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("Easynews", isOn: $addonEasynews).tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("TorrentsDB", isOn: $addonTorrentsDB).tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("Peerflix", isOn: $addonPeerflix).tint(theme.accent)
-                }
-                .foregroundStyle(.white)
-                .padding(16)
-                .background(theme.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-
-                // Eigen Stremio add-ons
-                MHSectionHeader(title: "Your add-ons")
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        TextField("Plak Stremio manifest.json URL", text: $newAddonUrl)
-                            .padding(10)
-                            .background(Color.white.opacity(0.06))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .foregroundStyle(.white)
-
-                        Button {
-                            let trimmed = newAddonUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !trimmed.isEmpty else { return }
-                            var list = customAddons
-                            list.append(trimmed)
-                            customAddonsRaw = list.joined(separator: "\n")
-                            newAddonUrl = ""
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.body.bold())
-                                .foregroundStyle(.black)
-                                .frame(width: 40, height: 40)
-                                .background(theme.accent)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    ForEach(customAddons, id: \.self) { addon in
-                        HStack {
-                            Text(addon)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Spacer()
-                            Button(role: .destructive) {
-                                let filtered = customAddons.filter { $0 != addon }
-                                customAddonsRaw = filtered.joined(separator: "\n")
-                            } label: {
-                                Image(systemName: "trash")
-                                    .font(.caption)
-                                    .foregroundStyle(.red.opacity(0.85))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.top, 4)
-                    }
-                }
-                .padding(16)
-                .background(theme.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-            .padding()
-        }
-        .background(theme.background.ignoresSafeArea())
-        .navigationTitle("Streaming sources")
-    }
-}
-
-private struct DebridKeyRow: View {
-    let title: String
-    @Binding var key: String
-    let theme: AppTheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text(key.isEmpty ? "Niet ingesteld" : "Actief")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(key.isEmpty ? .secondary : theme.accent)
-            }
-            SecureField("Plak API-key", text: $key)
-                .padding(10)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.white)
-        }
-    }
-}
-
-private struct ServerFieldRow: View {
-    let title: String
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white)
-            TextField(placeholder, text: $text)
-                .padding(10)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.white)
-        }
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
 
@@ -1236,7 +1305,13 @@ struct SwitchProfileView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Switch profile")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Who's watching?")
 
                 ForEach(hubStore.profiles) { profile in
@@ -1274,7 +1349,11 @@ struct SwitchProfileView: View {
                                 }
                             }
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
 
                         if hubStore.profiles.count > 1 {
                             Button(role: .destructive) {
@@ -1284,7 +1363,11 @@ struct SwitchProfileView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.red.opacity(0.85))
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
                     }
                     .padding(16)
@@ -1304,18 +1387,20 @@ struct SwitchProfileView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .foregroundStyle(.white)
 
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             ForEach(colorOptions, id: \.self) { hex in
-                                Circle()
-                                    .fill(Color(hex: hex))
-                                    .frame(width: 28, height: 28)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(Color.white, lineWidth: selectedColorHex == hex ? 2 : 0)
-                                    )
-                                    .onTapGesture {
-                                        selectedColorHex = hex
-                                    }
+                                Button {
+                                    selectedColorHex = hex
+                                } label: {
+                                    Circle()
+                                        .fill(Color(hex: hex))
+                                        .frame(width: 32, height: 32)
+                                        .overlay(
+                                            Circle()
+                                                .stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
+                                        )
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
 
@@ -1364,14 +1449,20 @@ struct SwitchProfileView: View {
                             .background(theme.cardBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                     .padding(.top, 6)
                 }
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Switch profile")
+        #endif
         .alert("Voer pincode in", isPresented: $showPinPrompt) {
             SecureField("4 cijfers", text: $pinAttempt)
             Button("Annuleer", role: .cancel) {
@@ -1389,6 +1480,14 @@ struct SwitchProfileView: View {
             Text(pinError ? "Verkeerde pincode. Probeer opnieuw." : "Dit profiel is beveiligd met een pincode.")
         }
     }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
+    }
 }
 
 struct ConnectedAccountsView: View {
@@ -1401,7 +1500,13 @@ struct ConnectedAccountsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 14) {
+                #if os(tvOS)
+                Text("Connected accounts")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
+
                 MHSectionHeader(title: "Trackers per profiel")
 
                 // Trakt kaart
@@ -1430,7 +1535,11 @@ struct ConnectedAccountsView: View {
                             .background(traktToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                 }
                 .padding(16)
                 .background(theme.cardBackground)
@@ -1462,16 +1571,22 @@ struct ConnectedAccountsView: View {
                             .background(simklToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                 }
                 .padding(16)
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .padding()
+            .padding(tvOSPadding)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        #if !os(tvOS)
         .navigationTitle("Connected accounts")
+        #endif
         .alert("Trakt API Token", isPresented: $showTraktSheet) {
             SecureField("Plak Trakt token", text: $traktToken)
             Button("Klaar") {}
@@ -1480,5 +1595,13 @@ struct ConnectedAccountsView: View {
             SecureField("Plak Simkl token", text: $simklToken)
             Button("Klaar") {}
         }
+    }
+
+    private var tvOSPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        16
+        #endif
     }
 }
