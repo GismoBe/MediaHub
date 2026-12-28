@@ -90,9 +90,9 @@ struct SettingsView: View {
                 MHSectionHeader(title: "Playback")
 
                 NavigationLink {
-                    PreferencesView()
+                    ExternalPlayerView()
                 } label: {
-                    MHCardRow(icon: "play.rectangle.on.rectangle", title: "Default player", value: defaultPlayerRaw, theme: theme)
+                    MHCardRow(icon: "play.rectangle.on.rectangle", title: "Externe speler", value: defaultPlayerRaw, theme: theme)
                 }
                 .buttonStyle(.plain)
 
@@ -120,59 +120,249 @@ struct SettingsView: View {
     }
 }
 
-struct PreferencesView: View {
+struct ExternalPlayerView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
+
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    private let columns = [
+        GridItem(.adaptive(minimum: 110), spacing: 10)
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                MHSectionHeader(title: "Play in another app")
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(Array(VideoPlayerType.allCases), id: \.rawValue) { player in
+                        let isSelected = defaultPlayerRaw == player.rawValue
+                        Button {
+                            defaultPlayerRaw = player.rawValue
+                        } label: {
+                            Text(player.rawValue)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .padding(.horizontal, 12)
+                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .foregroundStyle(isSelected ? Color.black : Color.white)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(isSelected ? Color.clear : Color.white.opacity(0.1), lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Text("Opent streams in Infuse, VLC, Outplayer of de Native speler in plaats van de ingebouwde speler. De externe app speelt de video af, waardoor voortgang en ondertiteling door die app zelf worden bijgehouden. Als de gekozen app niet geïnstalleerd is, krijg je een melding.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Externe speler")
+    }
+}
+
+struct PreferencesView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("preferredQuality") private var preferredQuality: String = "Best available"
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
     @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
     @AppStorage("playTrailers") private var playTrailers: Bool = false
+    @AppStorage("showWelcomeScreen") private var showWelcomeScreen: Bool = true
+    @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
+    @AppStorage("softwareVideoDecoding") private var softwareVideoDecoding: Bool = false
     @AppStorage("hideAnime") private var hideAnime: Bool = false
+    @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
+    @AppStorage("hideTalkNewsReality") private var hideTalkNewsReality: Bool = false
     @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
+    @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
 
-    private let qualities = ["Best available", "4K", "1080p", "720p"]
+    private let qualities = ["Best available", "1080p", "720p"]
     private let languages = ["Off", "Nederlands", "English", "Français"]
+    private let ratingOptions: [(String, Double)] = [
+        ("Any", 0.0),
+        ("5+", 5.0),
+        ("6+", 6.0),
+        ("7+", 7.0)
+    ]
+    private let allHideLanguages = [
+        "Japanese", "Korean", "Chinese", "Thai",
+        "Turkish", "Spanish", "Portuguese", "French",
+        "German", "Italian", "Russian", "Arabic"
+    ]
 
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
+    private var hiddenLanguagesSet: Set<String> {
+        Set(hiddenLanguagesRaw.split(separator: ",").map { String($0) })
+    }
+
+    private func toggleLanguage(_ lang: String) {
+        var set = hiddenLanguagesSet
+        if set.contains(lang) {
+            set.remove(lang)
+        } else {
+            set.insert(lang)
+        }
+        hiddenLanguagesRaw = set.sorted().joined(separator: ",")
+    }
+
+    private let chipColumns = [
+        GridItem(.adaptive(minimum: 90), spacing: 8)
+    ]
+
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                MHSectionHeader(title: "Play in app")
+            VStack(alignment: .leading, spacing: 14) {
+                // WHAT TO SHOW
+                MHSectionHeader(title: "What to show")
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Standaard videospeler")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                    Picker("Standaard videospeler", selection: $defaultPlayerRaw) {
-                        ForEach(Array(VideoPlayerType.allCases), id: \.rawValue) { player in
-                            Text(player.rawValue).tag(player.rawValue)
-                        }
-                    }
-                    #if os(tvOS)
-                    .pickerStyle(.segmented)
-                    #else
-                    .pickerStyle(.menu)
-                    #endif
-                    .tint(theme.accent)
+                VStack(spacing: 14) {
+                    Toggle("Hide anime", isOn: $hideAnime)
+                        .tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("Hide Indian cinema", isOn: $hideIndianCinema)
+                        .tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("Hide talk, news and reality TV", isOn: $hideTalkNewsReality)
+                        .tint(theme.accent)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(.white)
                 .padding(16)
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
-                MHSectionHeader(title: "Quality & Filters")
+                Text("Verborgen titels blijven weg uit Home en Search. My List blijft onaangetast.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+
+                // MINIMUM RATING
+                MHSectionHeader(title: "Minimum rating")
+
+                HStack(spacing: 8) {
+                    ForEach(ratingOptions, id: \.1) { option in
+                        let isSelected = minImdbRating == option.1
+                        Button {
+                            minImdbRating = option.1
+                        } label: {
+                            Text(option.0)
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .foregroundStyle(isSelected ? Color.black : Color.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
+
+                // HIDE LANGUAGES
+                MHSectionHeader(title: "Hide languages")
+
+                LazyVGrid(columns: chipColumns, spacing: 8) {
+                    ForEach(allHideLanguages, id: \.self) { lang in
+                        let isHidden = hiddenLanguagesSet.contains(lang)
+                        Button {
+                            toggleLanguage(lang)
+                        } label: {
+                            Text(lang)
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(isHidden ? theme.accent : theme.cardBackground)
+                                .foregroundStyle(isHidden ? Color.black : Color.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // PLAYBACK
+                MHSectionHeader(title: "Playback")
+
+                HStack(spacing: 8) {
+                    ForEach(qualities, id: \.self) { q in
+                        let isSelected = preferredQuality == q
+                        Button {
+                            preferredQuality = q
+                        } label: {
+                            Text(q)
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .foregroundStyle(isSelected ? Color.black : Color.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
 
                 VStack(spacing: 14) {
-                    HStack {
-                        Text("Voorkeurskwaliteit")
-                            .foregroundStyle(.white)
-                        Spacer()
-                        Picker("Kwaliteit", selection: $preferredQuality) {
-                            ForEach(qualities, id: \.self) { q in Text(q).tag(q) }
-                        }
+                    Toggle("Rotate the Home banner", isOn: $rotateHomeBanner)
                         .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle(isOn: $playTrailers) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Play trailers")
+                            Text("Speelt rustig een trailer achter de Home-banner.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle(isOn: $showWelcomeScreen) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Welcome screen")
+                            Text("Een korte begroeting met je naam wanneer je een profiel kiest.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle(isOn: $alwaysUseVLC) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Always use the VLC player")
+                            Text("Voor streams waarbij de Apple-speler zwart beeld geeft.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle(isOn: $softwareVideoDecoding) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Software video decoding")
+                            Text("Gebruikt de processor voor beeld als het geluid wel speelt maar het beeld zwart blijft.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(theme.accent)
 
                     Divider().overlay(Color.white.opacity(0.08))
 
@@ -185,52 +375,6 @@ struct PreferencesView: View {
                         }
                         .tint(theme.accent)
                     }
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Minimum IMDb-score")
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Text(minImdbRating == 0 ? "Uit" : String(format: "%.1f+", minImdbRating))
-                                .foregroundStyle(theme.accent)
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        #if os(tvOS)
-                        Picker("Minimum IMDb-score", selection: $minImdbRating) {
-                            Text("Uit").tag(0.0)
-                            Text("5.0+").tag(5.0)
-                            Text("6.0+").tag(6.0)
-                            Text("7.0+").tag(7.0)
-                            Text("8.0+").tag(8.0)
-                        }
-                        .pickerStyle(.segmented)
-                        .tint(theme.accent)
-                        #else
-                        Slider(value: $minImdbRating, in: 0...9, step: 0.5)
-                            .tint(theme.accent)
-                        #endif
-                    }
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    Toggle("Verberg Anime", isOn: $hideAnime)
-                        .tint(theme.accent)
-                        .foregroundStyle(.white)
-                }
-                .padding(16)
-                .background(theme.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-
-                MHSectionHeader(title: "Interface")
-
-                VStack(spacing: 14) {
-                    Toggle("Rotate Home banner", isOn: $rotateHomeBanner)
-                        .tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("Play trailers on browse", isOn: $playTrailers)
-                        .tint(theme.accent)
                 }
                 .foregroundStyle(.white)
                 .padding(16)
