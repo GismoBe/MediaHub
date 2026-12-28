@@ -6,6 +6,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
     case ocean = "Ocean"
     case sunset = "Sunset"
     case emerald = "Emerald"
+    case aurora = "Noorderlicht"
+    case christmas = "Kerst"
+    case royal = "Paars"
+    case cinema = "Bioscoop"
+    case black = "Zwart"
 
     var id: String { rawValue }
 
@@ -16,7 +21,32 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .ocean:    return Color(red: 7/255, green: 19/255, blue: 32/255)
         case .sunset:   return Color(red: 20/255, green: 12/255, blue: 18/255)
         case .emerald:  return Color(red: 9/255, green: 20/255, blue: 16/255)
+        case .aurora: return Color(red: 6/255, green: 22/255, blue: 38/255)
+        case .christmas: return Color(red: 30/255, green: 8/255, blue: 12/255)
+        case .royal: return Color(red: 20/255, green: 10/255, blue: 40/255)
+        case .cinema: return Color(red: 18/255, green: 6/255, blue: 8/255)
+        case .black: return Color(red: 0/255, green: 0/255, blue: 0/255)
         }
+    }
+
+    var gradient: [Color] {
+        func c(_ hex: String) -> Color { Color(hex: hex) }
+        switch self {
+        case .mediaHub:  return [c("#14213F"), c("#080D1C")]
+        case .midnight:  return [c("#15151F"), c("#08080C")]
+        case .ocean:     return [c("#0B3553"), c("#071320")]
+        case .sunset:    return [c("#4A1D3F"), c("#170B12")]
+        case .emerald:   return [c("#0F3B2C"), c("#07140F")]
+        case .aurora:    return [c("#0B4F4A"), c("#1B1B4B"), c("#060B18")]
+        case .christmas: return [c("#5A0F1B"), c("#0E2A1C")]
+        case .royal:     return [c("#3B1C71"), c("#10081F")]
+        case .cinema:    return [c("#3D0A10"), c("#0C0405")]
+        case .black:     return [c("#000000"), c("#000000")]
+        }
+    }
+
+    var hasSnow: Bool {
+        [.mediaHub, .aurora, .christmas].contains(self)
     }
 
     var cardBackground: Color {
@@ -26,6 +56,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .ocean:    return Color(red: 14/255, green: 32/255, blue: 50/255)
         case .sunset:   return Color(red: 34/255, green: 20/255, blue: 30/255)
         case .emerald:  return Color(red: 16/255, green: 34/255, blue: 28/255)
+        case .aurora: return Color(red: 22/255, green: 40/255, blue: 58/255)
+        case .christmas: return Color(red: 52/255, green: 20/255, blue: 24/255)
+        case .royal: return Color(red: 40/255, green: 24/255, blue: 66/255)
+        case .cinema: return Color(red: 38/255, green: 18/255, blue: 20/255)
+        case .black: return Color(red: 20/255, green: 20/255, blue: 20/255)
         }
     }
 
@@ -36,6 +71,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .ocean:    return Color(red: 56/255, green: 189/255, blue: 248/255)
         case .sunset:   return Color(red: 251/255, green: 146/255, blue: 60/255)
         case .emerald:  return Color(red: 52/255, green: 211/255, blue: 153/255)
+        case .aurora: return Color(red: 94/255, green: 234/255, blue: 212/255)
+        case .christmas: return Color(red: 250/255, green: 204/255, blue: 21/255)
+        case .royal: return Color(red: 192/255, green: 132/255, blue: 252/255)
+        case .cinema: return Color(red: 248/255, green: 113/255, blue: 113/255)
+        case .black: return Color(red: 255/255, green: 255/255, blue: 255/255)
         }
     }
 }
