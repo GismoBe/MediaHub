@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Opslag voor profiel-emoji's zonder dat MediaHubStore aangepast hoeft te worden.
 enum ProfileAvatarStore {
     static let availableEmojis = [
         "🦊", "🐺", "🐻", "🐼", "🦁", "🐯",
@@ -63,7 +62,6 @@ struct ProfilePickerView: View {
         ZStack {
             bgColor.ignoresSafeArea()
 
-            // Achtergrondafbeelding uit Assets.xcassets met donkere overlay
             MHBundleImage(name: "mh_welcome_bg")
                 .scaledToFill()
                 .ignoresSafeArea()
@@ -137,12 +135,12 @@ struct ProfilePickerView: View {
                             .animation(.easeOut(duration: 0.14), value: isEditButtonFocused)
                     }
                     .buttonStyle(.plain)
+                    .mhDisableNativeFocusEffect()
                     .focused($isEditButtonFocused)
                     .padding(.top, 8)
 
                     Spacer()
 
-                    // Custom focus-safe toggle (geen witte tvOS-balk)
                     Button {
                         withAnimation(.easeInOut(duration: 0.15)) {
                             autoSelectDefault.toggle()
@@ -182,6 +180,7 @@ struct ProfilePickerView: View {
                         .animation(.easeOut(duration: 0.14), value: isAutoToggleFocused)
                     }
                     .buttonStyle(.plain)
+                    .mhDisableNativeFocusEffect()
                     .focused($isAutoToggleFocused)
                     .frame(maxWidth: 620)
                     .padding(.horizontal, 24)
@@ -276,6 +275,7 @@ struct ProfilePickerView: View {
                 .animation(.easeOut(duration: 0.16), value: isFocused)
             }
             .buttonStyle(.plain)
+            .mhDisableNativeFocusEffect()
             .focused($focusedProfileID, equals: profile.id)
         }
 
@@ -302,6 +302,7 @@ struct ProfilePickerView: View {
             .animation(.easeOut(duration: 0.16), value: addFocused)
         }
         .buttonStyle(.plain)
+        .mhDisableNativeFocusEffect()
         .focused($focusedProfileID, equals: "__add__")
     }
 }
@@ -332,6 +333,7 @@ private struct MHEmojiOptionButton: View {
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
         .buttonStyle(.plain)
+        .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
 }
@@ -400,6 +402,7 @@ private struct AddProfileSheet: View {
                                         )
                                 }
                                 .buttonStyle(.plain)
+                                .mhDisableNativeFocusEffect()
                             }
                         }
                     }
@@ -433,6 +436,7 @@ private struct AddProfileSheet: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .mhDisableNativeFocusEffect()
                     .focused($isKidsFocused)
                 }
                 .padding()
@@ -520,6 +524,7 @@ private struct EditProfileEmojiSheet: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .mhDisableNativeFocusEffect()
                         .focused($isDefaultFocused)
 
                         if hubStore.profiles.count > 1 {
@@ -539,6 +544,7 @@ private struct EditProfileEmojiSheet: View {
                                     )
                             }
                             .buttonStyle(.plain)
+                            .mhDisableNativeFocusEffect()
                             .focused($isDeleteFocused)
                         }
                     }
