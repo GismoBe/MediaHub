@@ -26,6 +26,7 @@ struct MediaDetailView: View {
     @State private var showInfoAlert = false
     @State private var alertMessage = ""
 
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
     private var current: MediaItem { detailedItem ?? item }
     private var selectedPlayer: VideoPlayerType {
@@ -34,7 +35,7 @@ struct MediaDetailView: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        420
+        460
         #else
         300
         #endif
@@ -73,155 +74,142 @@ struct MediaDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                GeometryReader { geo in
-                    ZStack(alignment: .bottomLeading) {
-                        AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            theme.cardBackground
-                        }
-                        .frame(width: geo.size.width, height: heroHeight)
-                        .clipped()
-                        .overlay(
-                            LinearGradient(
-                                colors: [.clear, theme.background.opacity(0.75), theme.background],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(current.name)
-                                .font(.largeTitle.bold())
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-
-                            HStack(spacing: 8) {
-                                if let rating = current.imdbRating, !rating.isEmpty {
-                                    Label(rating, systemImage: "star.fill")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.yellow)
-                                }
-                                if let year = current.releaseInfo, !year.isEmpty {
-                                    Text("· \(year)")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white.opacity(0.85))
-                                }
-                                if let runtime = current.runtime, !runtime.isEmpty {
-                                    Text("· \(runtime)")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white.opacity(0.85))
-                                }
-                                if let genres = current.genres, !genres.isEmpty {
-                                    Text("· \(genres.prefix(2).joined(separator: ", "))")
-                                        .font(.caption)
-                                        .foregroundStyle(.white.opacity(0.8))
-                                        .lineLimit(1)
-                                }
-
-                                Spacer(minLength: 4)
-
-                                if trailerURL != nil {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "film")
-                                            .font(.system(size: 9))
-                                        Text("TRAILER")
-                                            .font(.system(size: 9, weight: .bold))
-                                    }
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(theme.accent)
-                                    .foregroundStyle(.black)
-                                    .clipShape(Capsule())
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 14)
-                        .frame(width: geo.size.width, alignment: .leading)
+            VStack(alignment: .leading, spacing: 28) {
+                // Full-bleed hero backdrop
+                ZStack(alignment: .bottomLeading) {
+                    AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color(hex: "#111820")
                     }
-                    .frame(width: geo.size.width, height: heroHeight)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
                     .clipped()
-                }
-                .frame(height: heroHeight)
+                    .overlay(
+                        LinearGradient(
+                            colors: [.clear, bgColor.opacity(0.65), bgColor],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
 
-                VStack(alignment: .leading, spacing: 20) {
-                    // Knoppenbalk: Play | + My List | Trailer
-                    HStack(spacing: 12) {
-                        Button {
-                            if let best = fetchedStreams.first {
-                                let playTitle = current.type == "series"
-                                    ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                    : current.name
-                                playStream(urlString: best.url, title: playTitle)
-                            }
-                        } label: {
-                            Label(fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play", systemImage: "play")
-                                .font(.subheadline.bold())
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(fetchedStreams.isEmpty ? Color.white.opacity(0.15) : theme.accent)
-                                .foregroundStyle(fetchedStreams.isEmpty ? .white.opacity(0.6) : .black)
-                                .clipShape(Capsule())
-                        }
-                        .disabled(fetchedStreams.isEmpty)
-                        #if os(tvOS)
-                        .buttonStyle(.card)
-                        #else
-                        .buttonStyle(.plain)
-                        #endif
-
-                        Button {
-                            hubStore.toggleMyList(current)
-                        } label: {
-                            Label(
-                                hubStore.isInMyList(current) ? "Saved" : "My List",
-                                systemImage: hubStore.isInMyList(current) ? "checkmark" : "plus"
-                            )
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .background(theme.cardBackground)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(current.name)
+                            .font(.largeTitle.bold())
                             .foregroundStyle(.white)
-                            .clipShape(Capsule())
-                        }
-                        #if os(tvOS)
-                        .buttonStyle(.card)
-                        #else
-                        .buttonStyle(.plain)
-                        #endif
+                            .lineLimit(2)
 
-                        if let tURL = trailerURL {
-                            Button {
-                                openURL(tURL)
-                            } label: {
-                                Label("Trailer", systemImage: "film")
+                        HStack(spacing: 10) {
+                            if let rating = current.imdbRating, !rating.isEmpty {
+                                Label(rating, systemImage: "star.fill")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.yellow)
+                            }
+                            if let year = current.releaseInfo, !year.isEmpty {
+                                Text("· \(year)")
                                     .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 14)
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            if let runtime = current.runtime, !runtime.isEmpty {
+                                Text("· \(runtime)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            if let genres = current.genres, !genres.isEmpty {
+                                Text("· \(genres.prefix(3).joined(separator: ", "))")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .lineLimit(1)
+                            }
+                        }
+
+                        if let description = current.description, !description.isEmpty {
+                            Text(description)
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.82))
+                                .lineLimit(3)
+                                .frame(maxWidth: 780, alignment: .leading)
+                        }
+
+                        // Knoppenbalk: Play | My List | Trailer
+                        HStack(spacing: 14) {
+                            Button {
+                                if let best = fetchedStreams.first {
+                                    let playTitle = current.type == "series"
+                                        ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                        : current.name
+                                    playStream(urlString: best.url, title: playTitle)
+                                }
+                            } label: {
+                                Label(fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play", systemImage: "play.fill")
+                                    .font(.subheadline.bold())
+                                    .padding(.horizontal, 24)
                                     .padding(.vertical, 12)
-                                    .background(theme.cardBackground)
-                                    .foregroundStyle(.white)
+                                    .background(fetchedStreams.isEmpty ? Color.white.opacity(0.14) : theme.accent)
+                                    .foregroundStyle(fetchedStreams.isEmpty ? .white.opacity(0.6) : .black)
                                     .clipShape(Capsule())
                             }
+                            .disabled(fetchedStreams.isEmpty)
                             #if os(tvOS)
-                            .buttonStyle(.card)
+                            .buttonStyle(.borderedProminent)
+                            .tint(theme.accent)
                             #else
                             .buttonStyle(.plain)
                             #endif
+
+                            Button {
+                                hubStore.toggleMyList(current)
+                            } label: {
+                                Label(
+                                    hubStore.isInMyList(current) ? "In My List" : "My List",
+                                    systemImage: hubStore.isInMyList(current) ? "checkmark" : "plus"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 12)
+                                .background(Color.white.opacity(0.14))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                            }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
+                            .buttonStyle(.plain)
+                            #endif
+
+                            if let tURL = trailerURL {
+                                Button {
+                                    openURL(tURL)
+                                } label: {
+                                    Label("Trailer", systemImage: "film")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 18)
+                                        .padding(.vertical, 12)
+                                        .background(Color.white.opacity(0.14))
+                                        .foregroundStyle(.white)
+                                        .clipShape(Capsule())
+                                }
+                                #if os(tvOS)
+                                .buttonStyle(.bordered)
+                                #else
+                                .buttonStyle(.plain)
+                                #endif
+                            }
                         }
+                        .padding(.top, 6)
                     }
+                    .padding(.horizontal, 40)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: heroHeight)
+                .clipped()
 
-                    if let description = current.description, !description.isEmpty {
-                        Text(description)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.9))
-                            .lineSpacing(4)
-                    }
-
-                    // Voortgangsbalk + Seizoenen & Afleveringen
+                VStack(alignment: .leading, spacing: 30) {
+                    // Seizoenen & Afleveringen
                     if !availableSeasons.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 14) {
                             let total = max(allRegularEpisodes.count, 1)
                             let progress = Double(watchedTotal) / Double(total)
 
@@ -237,21 +225,13 @@ struct MediaDetailView: View {
                                     .font(.caption2.bold())
                                     .foregroundStyle(theme.accent)
                             }
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(theme.cardBackground)
+                            .background(Color.white.opacity(0.06))
                             .clipShape(Capsule())
-                            .overlay(
-                                GeometryReader { barGeo in
-                                    Capsule()
-                                        .fill(theme.accent.opacity(0.18))
-                                        .frame(width: barGeo.size.width * CGFloat(min(max(progress, 0), 1)))
-                                }
-                                .allowsHitTesting(false)
-                            )
 
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
+                                HStack(spacing: 12) {
                                     ForEach(availableSeasons, id: \.self) { season in
                                         Button {
                                             selectedSeason = season
@@ -259,25 +239,26 @@ struct MediaDetailView: View {
                                             Task { await loadStreams() }
                                         } label: {
                                             Text("Season \(season)")
-                                                .font(.caption.weight(.semibold))
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 8)
-                                                .background(selectedSeason == season ? theme.accent : theme.cardBackground)
+                                                .font(.subheadline.weight(.semibold))
+                                                .fixedSize(horizontal: true, vertical: false)
+                                                .padding(.horizontal, 18)
+                                                .padding(.vertical, 9)
+                                                .background(selectedSeason == season ? theme.accent : Color.white.opacity(0.08))
                                                 .foregroundStyle(selectedSeason == season ? .black : .white)
                                                 .clipShape(Capsule())
                                         }
                                         #if os(tvOS)
-                                        .buttonStyle(.card)
+                                        .buttonStyle(.bordered)
                                         #else
                                         .buttonStyle(.plain)
                                         #endif
                                     }
                                 }
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 4)
                             }
 
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 16) {
+                                HStack(spacing: 18) {
                                     ForEach(episodesForSelectedSeason) { ep in
                                         let epNum = ep.episode ?? 1
                                         let watched = hubStore.isEpisodeWatched(
@@ -303,25 +284,21 @@ struct MediaDetailView: View {
                                                 }
                                             )
                                         }
-                                        #if os(tvOS)
-                                        .buttonStyle(.card)
-                                        #else
                                         .buttonStyle(.plain)
-                                        #endif
                                     }
                                 }
-                                .padding(.vertical, 10)
+                                .padding(.vertical, 8)
                             }
                         }
                     }
 
-                    // Echte Sources-lijst met bestandsgrootte en downloadknop
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(current.type == "series" ? "Sources · S\(selectedSeason)E\(selectedEpisode)" : "Sources")
-                                .font(.headline.bold())
+                    // STREAMS (Horizontale kaarten in Aurora-stijl)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 10) {
+                            Text(current.type == "series" ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : "STREAMS")
+                                .font(.title3.weight(.heavy))
+                                .tracking(0.8)
                                 .foregroundStyle(.white)
-                            Spacer()
                             if isLoadingStreams {
                                 ProgressView()
                                     .tint(theme.accent)
@@ -330,140 +307,50 @@ struct MediaDetailView: View {
 
                         if isLoadingStreams && fetchedStreams.isEmpty {
                             Text("Streams ophalen uit je addons...")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .padding()
+                                .padding(18)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(theme.cardBackground)
+                                .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         } else if fetchedStreams.isEmpty {
                             Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .padding()
+                                .padding(18)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(theme.cardBackground)
+                                .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         } else {
-                            ForEach(fetchedStreams) { source in
-                                HStack(spacing: 12) {
-                                    Button {
-                                        let playTitle = current.type == "series"
-                                            ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                            : current.name
-                                        playStream(urlString: source.url, title: playTitle)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            HStack(spacing: 8) {
-                                                Text(source.quality)
-                                                    .font(.headline.bold())
-                                                    .foregroundStyle(.white)
-
-                                                Text(source.badge)
-                                                    .font(.caption2.bold())
-                                                    .padding(.horizontal, 8)
-                                                    .padding(.vertical, 3)
-                                                    .background(source.isBest ? theme.accent : Color.white.opacity(0.12))
-                                                    .foregroundStyle(source.isBest ? .black : .white.opacity(0.85))
-                                                    .clipShape(Capsule())
-
-                                                if let fileSize = source.fileSize, !fileSize.isEmpty {
-                                                    Text(fileSize)
-                                                        .font(.caption2.weight(.semibold))
-                                                        .padding(.horizontal, 8)
-                                                        .padding(.vertical, 3)
-                                                        .background(Color.white.opacity(0.12))
-                                                        .foregroundStyle(.white.opacity(0.9))
-                                                        .clipShape(Capsule())
-                                                }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 18) {
+                                    ForEach(fetchedStreams) { source in
+                                        AuroraStreamCard(
+                                            source: source,
+                                            theme: theme,
+                                            onPlay: {
+                                                let playTitle = current.type == "series"
+                                                    ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                                    : current.name
+                                                playStream(urlString: source.url, title: playTitle)
                                             }
-
-                                            Text(source.filename)
-                                                .font(.caption)
-                                                .foregroundStyle(.white.opacity(0.85))
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.leading)
-
-                                            Text(source.provider)
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    #if os(tvOS)
-                                    .buttonStyle(.card)
-                                    #else
-                                    .buttonStyle(.plain)
-                                    #endif
-
-                                    HStack(spacing: 10) {
-                                        // Downloadknop voor offline opslaan
-                                        Button {
-                                            downloadManager.downloadStream(
-                                                urlString: source.url,
-                                                suggestedName: source.filename
-                                            )
-                                        } label: {
-                                            Group {
-                                                if downloadManager.downloadingURLs.contains(source.url) {
-                                                    ProgressView()
-                                                        .scaleEffect(0.75)
-                                                        .tint(theme.accent)
-                                                } else if downloadManager.downloadedURLs.contains(source.url) {
-                                                    Image(systemName: "checkmark.circle.fill")
-                                                        .font(.subheadline)
-                                                        .foregroundStyle(.green)
-                                                } else {
-                                                    Image(systemName: "arrow.down.to.line")
-                                                        .font(.subheadline)
-                                                        .foregroundStyle(.white.opacity(0.75))
-                                                }
-                                            }
-                                            .frame(width: 32, height: 32)
-                                            .background(Color.white.opacity(0.08))
-                                            .clipShape(Circle())
-                                        }
-                                        #if os(tvOS)
-                                        .buttonStyle(.card)
-                                        #else
-                                        .buttonStyle(.plain)
-                                        #endif
-
-                                        // Afspeelknop
-                                        Button {
-                                            let playTitle = current.type == "series"
-                                                ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                                : current.name
-                                            playStream(urlString: source.url, title: playTitle)
-                                        } label: {
-                                            Image(systemName: "play")
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(theme.accent)
-                                                .frame(width: 28, height: 32)
-                                        }
-                                        #if os(tvOS)
-                                        .buttonStyle(.card)
-                                        #else
-                                        .buttonStyle(.plain)
-                                        #endif
+                                        )
                                     }
                                 }
-                                .padding(14)
-                                .background(theme.cardBackground)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16)
-                                        .stroke(source.isBest ? theme.accent : Color.white.opacity(0.08), lineWidth: source.isBest ? 1.5 : 1)
-                                )
+                                .padding(.vertical, 12)
                             }
                         }
                     }
 
-                    // OpenSubtitles-resultaten (genummerd per taal: ENG 1, ENG 2, ...)
+                    // OpenSubtitles-resultaten
                     if useOpenSubtitlesAddon && !subtitles.isEmpty {
                         let visibleSubs = Array(subtitles.prefix(8))
-                        VStack(alignment: .leading, spacing: 10) {
-                            MHSectionHeader(title: "Subtitles (OpenSubtitles v3)")
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("SUBTITLES (OPENSUBTITLES V3)")
+                                .font(.caption.weight(.heavy))
+                                .tracking(0.8)
+                                .foregroundStyle(.white.opacity(0.75))
+
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
                                     ForEach(Array(visibleSubs.enumerated()), id: \.element.id) { index, sub in
@@ -480,122 +367,97 @@ struct MediaDetailView: View {
                                             selectedSubtitleURL = URL(string: sub.url)
                                         } label: {
                                             Text(labelText)
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 12)
-                                                .padding(.vertical, 6)
-                                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                                .font(.caption.bold())
+                                                .fixedSize(horizontal: true, vertical: false)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 8)
+                                                .background(isSelected ? theme.accent : Color.white.opacity(0.08))
                                                 .foregroundStyle(isSelected ? .black : theme.accent)
                                                 .clipShape(Capsule())
                                         }
                                         #if os(tvOS)
-                                        .buttonStyle(.card)
+                                        .buttonStyle(.bordered)
                                         #else
                                         .buttonStyle(.plain)
                                         #endif
                                     }
                                 }
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 4)
                             }
                         }
                     }
 
-                    // Cast-rij (echte TMDB-foto's + rolnaam, fallback naar Cinemeta-initialen)
+                    // CAST
                     if !tmdbCast.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            MHSectionHeader(title: "Cast")
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("CAST")
+                                .font(.title3.weight(.heavy))
+                                .tracking(0.8)
+                                .foregroundStyle(.white)
+
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) {
+                                HStack(spacing: 22) {
                                     ForEach(tmdbCast) { actor in
-                                        VStack(spacing: 5) {
+                                        VStack(spacing: 8) {
                                             AsyncImage(url: actor.profileURL) { image in
                                                 image.resizable().scaledToFill()
                                             } placeholder: {
                                                 Circle()
-                                                    .fill(theme.cardBackground)
+                                                    .fill(Color.white.opacity(0.08))
                                                     .overlay(
                                                         Text(initials(for: actor.name))
-                                                            .font(.headline)
+                                                            .font(.title3)
                                                             .foregroundStyle(theme.accent)
                                                     )
                                             }
-                                            .frame(width: 64, height: 64)
+                                            .frame(width: castAvatarSize, height: castAvatarSize)
                                             .clipShape(Circle())
 
                                             Text(actor.name)
-                                                .font(.caption2.weight(.semibold))
+                                                .font(.caption.weight(.semibold))
                                                 .foregroundStyle(.white)
                                                 .lineLimit(1)
-                                                .frame(width: 72)
+                                                .frame(width: castWidth)
 
                                             if !actor.character.isEmpty {
                                                 Text(actor.character)
-                                                    .font(.system(size: 10))
+                                                    .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                                     .lineLimit(1)
-                                                    .frame(width: 72)
+                                                    .frame(width: castWidth)
                                             }
                                         }
                                     }
                                 }
-                            }
-                        }
-                    } else if let cast = current.cast, !cast.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            MHSectionHeader(title: "Cast")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) {
-                                    ForEach(cast.prefix(12), id: \.self) { actor in
-                                        VStack(spacing: 6) {
-                                            Circle()
-                                                .fill(theme.cardBackground)
-                                                .frame(width: 60, height: 60)
-                                                .overlay(
-                                                    Text(initials(for: actor))
-                                                        .font(.headline)
-                                                        .foregroundStyle(theme.accent)
-                                                )
-                                            Text(actor)
-                                                .font(.caption2.weight(.medium))
-                                                .foregroundStyle(.white)
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.center)
-                                                .frame(width: 68)
-                                        }
-                                    }
-                                }
+                                .padding(.vertical, 4)
                             }
                         }
                     }
 
-                    // More like this
+                    // MORE LIKE THIS
                     if !similarItems.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            MHSectionHeader(title: "More like this")
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("MORE LIKE THIS")
+                                .font(.title3.weight(.heavy))
+                                .tracking(0.8)
+                                .foregroundStyle(.white)
+
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 16) {
+                                HStack(spacing: 24) {
                                     ForEach(similarItems) { sim in
-                                        NavigationLink {
-                                            MediaDetailView(item: sim, cinemeta: cinemeta)
-                                        } label: {
-                                            PosterCard(item: sim)
-                                        }
-                                        #if os(tvOS)
-                                        .buttonStyle(.card)
-                                        #else
-                                        .buttonStyle(.plain)
-                                        #endif
+                                        AuroraPosterLink(item: sim, cinemeta: cinemeta)
                                     }
                                 }
-                                .padding(.vertical, 10)
+                                .padding(.vertical, 16)
                             }
                         }
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 40)
             }
-            .padding(.bottom, 32)
+            .padding(.bottom, 48)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -636,6 +498,22 @@ struct MediaDetailView: View {
         } message: {
             Text(alertMessage)
         }
+    }
+
+    private var castAvatarSize: CGFloat {
+        #if os(tvOS)
+        88
+        #else
+        64
+        #endif
+    }
+
+    private var castWidth: CGFloat {
+        #if os(tvOS)
+        118
+        #else
+        76
+        #endif
     }
 
     private func loadStreams() async {
@@ -685,6 +563,77 @@ struct MediaDetailView: View {
     }
 }
 
+private struct AuroraStreamCard: View {
+    let source: FetchedStream
+    let theme: AppTheme
+    let onPlay: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: onPlay) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(source.quality)
+                        .font(.headline.bold())
+                        .foregroundStyle(.white)
+
+                    if let fileSize = source.fileSize, !fileSize.isEmpty {
+                        Text(fileSize)
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.white.opacity(0.12))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .clipShape(Capsule())
+                    }
+
+                    Spacer()
+
+                    if source.isBest {
+                        Text("BEST")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(theme.accent)
+                            .foregroundStyle(.black)
+                            .clipShape(Capsule())
+                    }
+                }
+
+                Text(source.filename)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Spacer(minLength: 4)
+
+                HStack {
+                    Text(source.provider)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.55))
+                    Spacer()
+                    Image(systemName: "play.fill")
+                        .font(.caption)
+                        .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.6))
+                }
+            }
+            .padding(16)
+            .frame(width: 310, height: 140, alignment: .topLeading)
+            .background(Color.white.opacity(isFocused ? 0.14 : 0.07))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isFocused ? Color.white : (source.isBest ? theme.accent.opacity(0.6) : Color.white.opacity(0.08)), lineWidth: isFocused ? 3 : 1)
+            )
+            .scaleEffect(isFocused ? 1.05 : 1.0)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
 struct EpisodeCardView: View {
     let episode: CinemetaEpisode
     let theme: AppTheme
@@ -713,7 +662,7 @@ struct EpisodeCardView: View {
             AsyncImage(url: URL(string: episode.thumbnail ?? "")) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                theme.cardBackground
+                Color.white.opacity(0.08)
             }
             .frame(width: cardWidth, height: cardHeight)
             .clipped()
@@ -737,11 +686,7 @@ struct EpisodeCardView: View {
                                 .background(Color.black.opacity(0.45))
                                 .clipShape(Circle())
                         }
-                        #if os(tvOS)
-                        .buttonStyle(.card)
-                        #else
                         .buttonStyle(.plain)
-                        #endif
                         .padding(8)
                     }
                     Spacer()
@@ -783,27 +728,5 @@ struct EpisodeCardView: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(isSelected ? theme.accent : Color.white.opacity(0.15), lineWidth: isSelected ? 2 : 1)
         )
-    }
-}
-
-struct BadgeView: View {
-    let text: String
-    let icon: String?
-    let color: Color
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let icon = icon {
-                Image(systemName: icon)
-                    .font(.caption2)
-            }
-            Text(text)
-                .font(.caption2.weight(.bold))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(color == .yellow ? color.opacity(0.2) : color)
-        .foregroundStyle(color == .yellow ? .yellow : .white)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
