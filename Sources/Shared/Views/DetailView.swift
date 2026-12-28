@@ -73,415 +73,366 @@ struct MediaDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                ZStack(alignment: .bottomLeading) {
-                    AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color(hex: "#111820")
+        ZStack {
+            bgColor.ignoresSafeArea()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    ZStack(alignment: .bottomLeading) {
+                        AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Color(hex: "#111820")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: heroHeight)
+                        .clipped()
+                        .overlay(
+                            LinearGradient(
+                                colors: [.clear, bgColor.opacity(0.65), bgColor],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(current.name)
+                                .font(.largeTitle.bold())
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+
+                            HStack(spacing: 10) {
+                                if let rating = current.imdbRating, !rating.isEmpty {
+                                    Label(rating, systemImage: "star.fill")
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.yellow)
+                                }
+                                if let year = current.releaseInfo, !year.isEmpty {
+                                    Text("· \(year)")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white.opacity(0.85))
+                                }
+                                if let runtime = current.runtime, !runtime.isEmpty {
+                                    Text("· \(runtime)")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white.opacity(0.85))
+                                }
+                                if let genres = current.genres, !genres.isEmpty {
+                                    Text("· \(genres.prefix(3).joined(separator: ", "))")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.white.opacity(0.75))
+                                        .lineLimit(1)
+                                }
+                            }
+
+                            if let description = current.description, !description.isEmpty {
+                                Text(description)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.82))
+                                    .lineLimit(3)
+                                    .frame(maxWidth: 780, alignment: .leading)
+                            }
+
+                            HStack(spacing: 14) {
+                                Button {
+                                    if let best = fetchedStreams.first {
+                                        let playTitle = current.type == "series"
+                                            ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                            : current.name
+                                        playStream(urlString: best.url, title: playTitle)
+                                    }
+                                } label: {
+                                    MHPillLabel(
+                                        title: fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play",
+                                        icon: "play.fill",
+                                        isPrimary: !fetchedStreams.isEmpty,
+                                        accent: theme.accent
+                                    )
+                                }
+                                .disabled(fetchedStreams.isEmpty)
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    hubStore.toggleMyList(current)
+                                } label: {
+                                    MHPillLabel(
+                                        title: hubStore.isInMyList(current) ? "In My List" : "My List",
+                                        icon: hubStore.isInMyList(current) ? "checkmark" : "plus",
+                                        isPrimary: false,
+                                        accent: theme.accent
+                                    )
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    if current.type == "series" {
+                                        hubStore.toggleEpisodeWatched(
+                                            seriesId: current.id,
+                                            season: selectedSeason,
+                                            episode: selectedEpisode
+                                        )
+                                    } else {
+                                        hubStore.markAsWatched(current)
+                                    }
+                                } label: {
+                                    let isEpWatched = current.type == "series"
+                                        ? hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
+                                        : false
+                                    MHPillLabel(
+                                        title: isEpWatched ? "Watched" : "Mark as watched",
+                                        icon: isEpWatched ? "checkmark.circle.fill" : "checkmark.circle",
+                                        isPrimary: false,
+                                        accent: theme.accent
+                                    )
+                                }
+                                .buttonStyle(.plain)
+
+                                if let tURL = trailerURL {
+                                    Button {
+                                        openURL(tURL)
+                                    } label: {
+                                        MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.top, 6)
+                        }
+                        .padding(.horizontal, 40)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: heroHeight)
                     .clipped()
-                    .overlay(
-                        LinearGradient(
-                            colors: [.clear, bgColor.opacity(0.65), bgColor],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(current.name)
-                            .font(.largeTitle.bold())
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 30) {
+                        if !availableSeasons.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                let total = max(allRegularEpisodes.count, 1)
+                                let progress = Double(watchedTotal) / Double(total)
 
-                        HStack(spacing: 10) {
-                            if let rating = current.imdbRating, !rating.isEmpty {
-                                Label(rating, systemImage: "star.fill")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.yellow)
-                            }
-                            if let year = current.releaseInfo, !year.isEmpty {
-                                Text("· \(year)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                            }
-                            if let runtime = current.runtime, !runtime.isEmpty {
-                                Text("· \(runtime)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                            }
-                            if let genres = current.genres, !genres.isEmpty {
-                                Text("· \(genres.prefix(3).joined(separator: ", "))")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.75))
-                                    .lineLimit(1)
-                            }
-                        }
-
-                        if let description = current.description, !description.isEmpty {
-                            Text(description)
-                                .font(.subheadline)
-                                .foregroundStyle(.white.opacity(0.82))
-                                .lineLimit(3)
-                                .frame(maxWidth: 780, alignment: .leading)
-                        }
-
-                        HStack(spacing: 14) {
-                            Button {
-                                if let best = fetchedStreams.first {
-                                    let playTitle = current.type == "series"
-                                        ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                        : current.name
-                                    playStream(urlString: best.url, title: playTitle)
-                                }
-                            } label: {
-                                Label(fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play", systemImage: "play.fill")
-                                    .font(.subheadline.bold())
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 12)
-                                    .background(fetchedStreams.isEmpty ? Color.white.opacity(0.14) : theme.accent)
-                                    .foregroundStyle(fetchedStreams.isEmpty ? .white.opacity(0.6) : .black)
-                                    .clipShape(Capsule())
-                            }
-                            .disabled(fetchedStreams.isEmpty)
-                            #if os(tvOS)
-                            .buttonStyle(.borderedProminent)
-                            .tint(theme.accent)
-                            #else
-                            .buttonStyle(.plain)
-                            #endif
-
-                            Button {
-                                hubStore.toggleMyList(current)
-                            } label: {
-                                Label(
-                                    hubStore.isInMyList(current) ? "In My List" : "My List",
-                                    systemImage: hubStore.isInMyList(current) ? "checkmark" : "plus"
-                                )
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 12)
-                                .background(Color.white.opacity(0.14))
-                                .foregroundStyle(.white)
-                                .clipShape(Capsule())
-                            }
-                            #if os(tvOS)
-                            .buttonStyle(.bordered)
-                            #else
-                            .buttonStyle(.plain)
-                            #endif
-
-                            Button {
-                                if current.type == "series" {
-                                    hubStore.toggleEpisodeWatched(
-                                        seriesId: current.id,
-                                        season: selectedSeason,
-                                        episode: selectedEpisode
-                                    )
-                                } else {
-                                    hubStore.markAsWatched(current)
-                                }
-                            } label: {
-                                let isEpWatched = current.type == "series"
-                                    ? hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
-                                    : false
-                                Label(
-                                    isEpWatched ? "Watched" : "Mark as watched",
-                                    systemImage: isEpWatched ? "checkmark.circle.fill" : "checkmark.circle"
-                                )
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(isEpWatched ? Color.green.opacity(0.25) : Color.white.opacity(0.14))
-                                .foregroundStyle(isEpWatched ? .green : .white)
-                                .clipShape(Capsule())
-                            }
-                            #if os(tvOS)
-                            .buttonStyle(.bordered)
-                            #else
-                            .buttonStyle(.plain)
-                            #endif
-
-                            if let tURL = trailerURL {
-                                Button {
-                                    openURL(tURL)
-                                } label: {
-                                    Label("Trailer", systemImage: "film")
-                                        .font(.subheadline.weight(.semibold))
-                                        .padding(.horizontal, 18)
-                                        .padding(.vertical, 12)
-                                        .background(Color.white.opacity(0.14))
+                                HStack(spacing: 10) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.subheadline)
+                                        .foregroundStyle(watchedTotal > 0 ? Color.green : .secondary)
+                                    Text("Heb \(watchedTotal)/\(allRegularEpisodes.count) afleveringen bekeken")
+                                        .font(.caption.weight(.semibold))
                                         .foregroundStyle(.white)
-                                        .clipShape(Capsule())
+                                    Spacer()
+                                    Text("\(Int(progress * 100))%")
+                                        .font(.caption2.bold())
+                                        .foregroundStyle(theme.accent)
                                 }
-                                #if os(tvOS)
-                                .buttonStyle(.bordered)
-                                #else
-                                .buttonStyle(.plain)
-                                #endif
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(Color.white.opacity(0.06))
+                                .clipShape(Capsule())
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 12) {
+                                        ForEach(availableSeasons, id: \.self) { season in
+                                            MHChipButton(
+                                                title: "Season \(season)",
+                                                isSelected: selectedSeason == season,
+                                                accent: theme.accent
+                                            ) {
+                                                selectedSeason = season
+                                                selectedEpisode = 1
+                                                Task { await loadStreams() }
+                                            }
+                                        }
+                                    }
+                                    .padding(.vertical, 4)
+                                }
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 18) {
+                                        ForEach(episodesForSelectedSeason) { ep in
+                                            let epNum = ep.episode ?? 1
+                                            let watched = hubStore.isEpisodeWatched(
+                                                seriesId: current.id,
+                                                season: selectedSeason,
+                                                episode: epNum
+                                            )
+                                            Button {
+                                                selectedEpisode = epNum
+                                                Task { await loadStreams() }
+                                            } label: {
+                                                EpisodeCardView(
+                                                    episode: ep,
+                                                    theme: theme,
+                                                    isSelected: selectedEpisode == epNum,
+                                                    isWatched: watched,
+                                                    onToggleWatched: {
+                                                        hubStore.toggleEpisodeWatched(
+                                                            seriesId: current.id,
+                                                            season: selectedSeason,
+                                                            episode: epNum
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                    .padding(.vertical, 8)
+                                }
                             }
                         }
-                        .padding(.top, 6)
-                    }
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, 28)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: heroHeight)
-                .clipped()
 
-                VStack(alignment: .leading, spacing: 30) {
-                    if !availableSeasons.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            let total = max(allRegularEpisodes.count, 1)
-                            let progress = Double(watchedTotal) / Double(total)
-
                             HStack(spacing: 10) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.subheadline)
-                                    .foregroundStyle(watchedTotal > 0 ? Color.green : .secondary)
-                                Text("Heb \(watchedTotal)/\(allRegularEpisodes.count) afleveringen bekeken")
-                                    .font(.caption.weight(.semibold))
+                                Text(current.type == "series" ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : "STREAMS")
+                                    .font(.title3.weight(.heavy))
+                                    .tracking(0.8)
                                     .foregroundStyle(.white)
-                                Spacer()
-                                Text("\(Int(progress * 100))%")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(theme.accent)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(Color.white.opacity(0.06))
-                            .clipShape(Capsule())
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(availableSeasons, id: \.self) { season in
-                                        Button {
-                                            selectedSeason = season
-                                            selectedEpisode = 1
-                                            Task { await loadStreams() }
-                                        } label: {
-                                            Text("Season \(season)")
-                                                .font(.subheadline.weight(.semibold))
-                                                .fixedSize(horizontal: true, vertical: false)
-                                                .padding(.horizontal, 18)
-                                                .padding(.vertical, 9)
-                                                .background(selectedSeason == season ? theme.accent : Color.white.opacity(0.08))
-                                                .foregroundStyle(selectedSeason == season ? .black : .white)
-                                                .clipShape(Capsule())
-                                        }
-                                        #if os(tvOS)
-                                        .buttonStyle(.bordered)
-                                        #else
-                                        .buttonStyle(.plain)
-                                        #endif
-                                    }
+                                if isLoadingStreams {
+                                    ProgressView()
+                                        .tint(theme.accent)
                                 }
-                                .padding(.vertical, 4)
                             }
 
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 18) {
-                                    ForEach(episodesForSelectedSeason) { ep in
-                                        let epNum = ep.episode ?? 1
-                                        let watched = hubStore.isEpisodeWatched(
-                                            seriesId: current.id,
-                                            season: selectedSeason,
-                                            episode: epNum
-                                        )
-                                        Button {
-                                            selectedEpisode = epNum
-                                            Task { await loadStreams() }
-                                        } label: {
-                                            EpisodeCardView(
-                                                episode: ep,
+                            if isLoadingStreams && fetchedStreams.isEmpty {
+                                Text("Streams ophalen uit je addons...")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .padding(18)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.white.opacity(0.06))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            } else if fetchedStreams.isEmpty {
+                                Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .padding(18)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.white.opacity(0.06))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            } else {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 18) {
+                                        ForEach(fetchedStreams) { source in
+                                            MHStreamCard(
+                                                source: source,
                                                 theme: theme,
-                                                isSelected: selectedEpisode == epNum,
-                                                isWatched: watched,
-                                                onToggleWatched: {
-                                                    hubStore.toggleEpisodeWatched(
-                                                        seriesId: current.id,
-                                                        season: selectedSeason,
-                                                        episode: epNum
-                                                    )
+                                                onPlay: {
+                                                    let playTitle = current.type == "series"
+                                                        ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
+                                                        : current.name
+                                                    playStream(urlString: source.url, title: playTitle)
                                                 }
                                             )
                                         }
-                                        .buttonStyle(.plain)
                                     }
+                                    .padding(.vertical, 12)
                                 }
-                                .padding(.vertical, 8)
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 10) {
-                            Text(current.type == "series" ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : "STREAMS")
-                                .font(.title3.weight(.heavy))
-                                .tracking(0.8)
-                                .foregroundStyle(.white)
-                            if isLoadingStreams {
-                                ProgressView()
-                                    .tint(theme.accent)
                             }
                         }
 
-                        if isLoadingStreams && fetchedStreams.isEmpty {
-                            Text("Streams ophalen uit je addons...")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(18)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.white.opacity(0.06))
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        } else if fetchedStreams.isEmpty {
-                            Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(18)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.white.opacity(0.06))
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 18) {
-                                    ForEach(fetchedStreams) { source in
-                                        MHStreamCard(
-                                            source: source,
-                                            theme: theme,
-                                            onPlay: {
-                                                let playTitle = current.type == "series"
-                                                    ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
-                                                    : current.name
-                                                playStream(urlString: source.url, title: playTitle)
+                        if useOpenSubtitlesAddon && !subtitles.isEmpty {
+                            let visibleSubs = Array(subtitles.prefix(8))
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("SUBTITLES (OPENSUBTITLES V3)")
+                                    .font(.caption.weight(.heavy))
+                                    .tracking(0.8)
+                                    .foregroundStyle(.white.opacity(0.75))
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 10) {
+                                        ForEach(Array(visibleSubs.enumerated()), id: \.element.id) { index, sub in
+                                            let isSelected = selectedSubtitleURL?.absoluteString == sub.url
+                                            let langUpper = sub.lang.uppercased()
+                                            let countUpToNow = visibleSubs[0...index]
+                                                .filter { $0.lang.uppercased() == langUpper }
+                                                .count
+                                            let labelText = visibleSubs.filter({ $0.lang.uppercased() == langUpper }).count > 1
+                                                ? "\(langUpper) \(countUpToNow)"
+                                                : langUpper
+
+                                            MHChipButton(
+                                                title: labelText,
+                                                isSelected: isSelected,
+                                                accent: theme.accent
+                                            ) {
+                                                selectedSubtitleURL = URL(string: sub.url)
                                             }
-                                        )
-                                    }
-                                }
-                                .padding(.vertical, 12)
-                            }
-                        }
-                    }
-
-                    if useOpenSubtitlesAddon && !subtitles.isEmpty {
-                        let visibleSubs = Array(subtitles.prefix(8))
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("SUBTITLES (OPENSUBTITLES V3)")
-                                .font(.caption.weight(.heavy))
-                                .tracking(0.8)
-                                .foregroundStyle(.white.opacity(0.75))
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
-                                    ForEach(Array(visibleSubs.enumerated()), id: \.element.id) { index, sub in
-                                        let isSelected = selectedSubtitleURL?.absoluteString == sub.url
-                                        let langUpper = sub.lang.uppercased()
-                                        let countUpToNow = visibleSubs[0...index]
-                                            .filter { $0.lang.uppercased() == langUpper }
-                                            .count
-                                        let labelText = visibleSubs.filter({ $0.lang.uppercased() == langUpper }).count > 1
-                                            ? "\(langUpper) \(countUpToNow)"
-                                            : langUpper
-
-                                        Button {
-                                            selectedSubtitleURL = URL(string: sub.url)
-                                        } label: {
-                                            Text(labelText)
-                                                .font(.caption.bold())
-                                                .fixedSize(horizontal: true, vertical: false)
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 8)
-                                                .background(isSelected ? theme.accent : Color.white.opacity(0.08))
-                                                .foregroundStyle(isSelected ? .black : theme.accent)
-                                                .clipShape(Capsule())
                                         }
-                                        #if os(tvOS)
-                                        .buttonStyle(.bordered)
-                                        #else
-                                        .buttonStyle(.plain)
-                                        #endif
                                     }
+                                    .padding(.vertical, 4)
                                 }
-                                .padding(.vertical, 4)
                             }
                         }
-                    }
 
-                    if !tmdbCast.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("CAST")
-                                .font(.title3.weight(.heavy))
-                                .tracking(0.8)
-                                .foregroundStyle(.white)
+                        if !tmdbCast.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("CAST")
+                                    .font(.title3.weight(.heavy))
+                                    .tracking(0.8)
+                                    .foregroundStyle(.white)
 
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 22) {
-                                    ForEach(tmdbCast) { actor in
-                                        VStack(spacing: 8) {
-                                            AsyncImage(url: actor.profileURL) { image in
-                                                image.resizable().scaledToFill()
-                                            } placeholder: {
-                                                Circle()
-                                                    .fill(Color.white.opacity(0.08))
-                                                    .overlay(
-                                                        Text(initials(for: actor.name))
-                                                            .font(.title3)
-                                                            .foregroundStyle(theme.accent)
-                                                    )
-                                            }
-                                            .frame(width: castAvatarSize, height: castAvatarSize)
-                                            .clipShape(Circle())
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 22) {
+                                        ForEach(tmdbCast) { actor in
+                                            VStack(spacing: 8) {
+                                                AsyncImage(url: actor.profileURL) { image in
+                                                    image.resizable().scaledToFill()
+                                                } placeholder: {
+                                                    Circle()
+                                                        .fill(Color.white.opacity(0.08))
+                                                        .overlay(
+                                                            Text(initials(for: actor.name))
+                                                                .font(.title3)
+                                                                .foregroundStyle(theme.accent)
+                                                        )
+                                                }
+                                                .frame(width: castAvatarSize, height: castAvatarSize)
+                                                .clipShape(Circle())
 
-                                            Text(actor.name)
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.white)
-                                                .lineLimit(1)
-                                                .frame(width: castWidth)
-
-                                            if !actor.character.isEmpty {
-                                                Text(actor.character)
-                                                    .font(.caption2)
-                                                    .foregroundStyle(.secondary)
+                                                Text(actor.name)
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(.white)
                                                     .lineLimit(1)
                                                     .frame(width: castWidth)
+
+                                                if !actor.character.isEmpty {
+                                                    Text(actor.character)
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(1)
+                                                        .frame(width: castWidth)
+                                                }
                                             }
                                         }
                                     }
+                                    .padding(.vertical, 4)
                                 }
-                                .padding(.vertical, 4)
                             }
                         }
-                    }
 
-                    if !similarItems.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("MORE LIKE THIS")
-                                .font(.title3.weight(.heavy))
-                                .tracking(0.8)
-                                .foregroundStyle(.white)
+                        if !similarItems.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("MORE LIKE THIS")
+                                    .font(.title3.weight(.heavy))
+                                    .tracking(0.8)
+                                    .foregroundStyle(.white)
 
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 24) {
-                                    ForEach(similarItems) { sim in
-                                        MHPosterLink(item: sim, cinemeta: cinemeta)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 24) {
+                                        ForEach(similarItems) { sim in
+                                            MHPosterLink(item: sim, cinemeta: cinemeta)
+                                        }
                                     }
+                                    .padding(.vertical, 16)
                                 }
-                                .padding(.vertical, 16)
                             }
                         }
                     }
+                    .padding(.horizontal, 40)
                 }
-                .padding(.horizontal, 40)
+                .padding(.bottom, 48)
             }
-            .padding(.bottom, 48)
         }
-        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -587,6 +538,36 @@ struct MediaDetailView: View {
     }
 }
 
+struct MHChipButton: View {
+    let title: String
+    let isSelected: Bool
+    let accent: Color
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(isSelected ? .bold : .semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(isSelected ? accent : Color.white.opacity(isFocused ? 0.2 : 0.08))
+                .foregroundStyle(isSelected ? .black : .white)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2)
+                )
+                .scaleEffect(isFocused ? 1.04 : 1.0)
+                .animation(.easeOut(duration: 0.14), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
 private struct MHStreamCard: View {
     let source: FetchedStream
     let theme: AppTheme
@@ -650,7 +631,7 @@ private struct MHStreamCard: View {
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(isFocused ? Color.white : (source.isBest ? theme.accent.opacity(0.6) : Color.white.opacity(0.08)), lineWidth: isFocused ? 3 : 1)
             )
-            .scaleEffect(isFocused ? 1.05 : 1.0)
+            .scaleEffect(isFocused ? 1.04 : 1.0)
             .animation(.easeOut(duration: 0.16), value: isFocused)
         }
         .buttonStyle(.plain)
