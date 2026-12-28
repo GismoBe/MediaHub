@@ -53,7 +53,9 @@ struct ContentView: View {
                 HStack(spacing: 14) {
                     MHBundleImage(name: "mh_logo_header")
                         .scaledToFit()
-                        .frame(width: 260, height: 60, alignment: .leading)
+                        .contrast(1.25)        // maakt een donkere logo-achtergrond zwart
+                        .blendMode(.screen)    // zwart wordt onzichtbaar
+                        .frame(width: 300, height: 74, alignment: .leading)
                         .padding(.trailing, 30)
                     menuButton(0, "Home", "house")
                     menuButton(1, "Search", "magnifyingglass")
@@ -623,7 +625,7 @@ struct PosterCard: View {
     }
 
     private var cardWidth: CGFloat {
-        if isWide { return 764 }
+        if isWide { return 700 }
         return posterWidth
     }
 
@@ -659,6 +661,18 @@ struct PosterCard: View {
                     )
             }
             .frame(width: cardWidth, height: cardHeight)
+            .overlay(alignment: .bottomLeading) {
+                if isWide {
+                    Text(item.name)
+                        .font(.title3.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .padding(22)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                                   startPoint: .top, endPoint: .bottom))
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(alignment: .top) {
                 if let badge {

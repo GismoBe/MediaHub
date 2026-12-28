@@ -25,11 +25,13 @@ struct SnowView: View {
 
 /// Gedeelde achtergrond: blauw verloop met sneeuw.
 struct MHBackground: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+
     var body: some View {
+        let theme = AppTheme(rawValue: appThemeRaw) ?? .mediaHub
         ZStack {
-            LinearGradient(colors: [Color(hex: "#1B2B57"), Color(hex: "#0D1630")],
-                           startPoint: .top, endPoint: .bottom)
-            SnowView()
+            LinearGradient(colors: theme.gradient, startPoint: .top, endPoint: .bottom)
+            if theme.hasSnow { SnowView() }
         }
         .ignoresSafeArea()
     }

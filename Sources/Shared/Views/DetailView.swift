@@ -647,10 +647,11 @@ struct EpisodeCardView: View {
     var isSelected: Bool = false
     var isWatched: Bool = false
     var onToggleWatched: (() -> Void)? = nil
+    @Environment(\.isFocused) private var isFocused
 
     private var cardWidth: CGFloat {
         #if os(tvOS)
-        300
+        560
         #else
         260
         #endif
@@ -658,7 +659,7 @@ struct EpisodeCardView: View {
 
     private var cardHeight: CGFloat {
         #if os(tvOS)
-        170
+        330
         #else
         150
         #endif
@@ -702,38 +703,40 @@ struct EpisodeCardView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("AFLEVERING \(episode.episode ?? 1)")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
                     .background(isSelected ? theme.accent : Color.white.opacity(0.2))
                     .foregroundStyle(isSelected ? .black : .white)
                     .clipShape(Capsule())
 
                 Text(episode.displayTitle)
-                    .font(.subheadline.bold())
+                    .font(.headline)
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
                 if let overview = episode.overview, !overview.isEmpty {
                     Text(overview)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(2)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
                 }
 
                 if let date = episode.formattedDate {
                     Text(date)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
-            .padding(12)
+            .padding(20)
         }
         .frame(width: cardWidth, height: cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(isSelected ? theme.accent : Color.white.opacity(0.15), lineWidth: isSelected ? 2 : 1)
+                .stroke(isFocused ? Color.white : (isSelected ? theme.accent : Color.white.opacity(0.15)), lineWidth: isFocused ? 5 : (isSelected ? 2 : 1))
         )
     }
 }
