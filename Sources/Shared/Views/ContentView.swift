@@ -41,6 +41,13 @@ struct ContentView: View {
                     }
 
                     NavigationStack {
+                        BrowseView(cinemeta: cinemeta)
+                    }
+                    .tabItem {
+                        Label("Discover", systemImage: "safari")
+                    }
+
+                    NavigationStack {
                         MyListView(cinemeta: cinemeta)
                     }
                     .tabItem {
@@ -147,6 +154,9 @@ struct DiscoverView: View {
     @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
     @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
     @State private var heroIndex = 0
+    @State private var comingSoon: [MediaItem] = []
+    @State private var badges: [String: String] = [:]
+    @State private var becauseYouWatched: [MediaItem] = []
 
     private let bannerTimer = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
     private let bgColor = Color(hex: "#0B1017")
@@ -173,10 +183,17 @@ struct DiscoverView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            bgColor.ignoresSafeArea()
+            LinearGradient(colors: [Color(hex: "#132244"), bgColor], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            SnowView()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
+                    MHBundleImage(name: "mh_logo_header")
+                        .scaledToFit()
+                        .frame(height: 44)
+                        .padding(.horizontal, 40)
+
                     if cinemeta.isLoading {
                         ProgressView("Laden...")
                             .tint(theme.accent)
@@ -223,6 +240,17 @@ struct DiscoverView: View {
                             )
                         }
 
+                        if !comingSoon.isEmpty && !hubStore.activeProfile.isKids {
+                            PosterRow(title: "COMING SOON", subtitle: "New films",
+                                      items: comingSoon, cinemeta: cinemeta, badges: badges)
+                        }
+
+                        if let last = hubStore.continueWatching.first,
+                           !becauseYouWatched.isEmpty, !hubStore.activeProfile.isKids {
+                            PosterRow(title: "BECAUSE YOU WATCHED \(last.name.uppercased())",
+                                      items: becauseYouWatched, cinemeta: cinemeta)
+                        }
+
                         ForEach(hubStore.homeRows.filter { $0.isEnabled }) { row in
                             let items = applyFilters(itemsForRow(row.id))
                             if !items.isEmpty {
@@ -239,35 +267,22 @@ struct DiscoverView: View {
                 .padding(.bottom, 48)
             }
 
-            HStack {
-                MHBundleImage(name: "mh_logo_header")
-                    .scaledToFit()
-                    .frame(height: 44)
-                Spacer()
+        }
+        .task {
+            let result = await HomeFeedService.comingSoon()
+            comingSoon = result.items
+            badges = result.badges
+        }
+        .task(id: hubStore.continueWatching.first?.id) {
+            guard let last = hubStore.continueWatching.first else {
+                becauseYouWatched = []
+                return
             }
-            .padding(.horizontal, tvOSHorizontalPadding)
-            .padding(.top, tvOSTopPadding)
-            .allowsHitTesting(false)
+            becauseYouWatched = await HomeFeedService.recommendations(for: last)
         }
         #if !os(tvOS)
         .navigationTitle("MediaHub")
         .navigationBarTitleDisplayMode(.inline)
-        #endif
-    }
-
-    private var tvOSHorizontalPadding: CGFloat {
-        #if os(tvOS)
-        60
-        #else
-        20
-        #endif
-    }
-
-    private var tvOSTopPadding: CGFloat {
-        #if os(tvOS)
-        36
-        #else
-        14
         #endif
     }
 
@@ -468,6 +483,7 @@ struct PosterRow: View {
     var subtitle: String? = nil
     let items: [MediaItem]
     @ObservedObject var cinemeta: CinemetaService
+    var badges: [String: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -486,9 +502,9 @@ struct PosterRow: View {
             .padding(.horizontal, 40)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 24) {
+                LazyHStack(spacing: 40) {
                     ForEach(items) { item in
-                        MHPosterLink(item: item, cinemeta: cinemeta)
+                        MHPosterLink(item: item, cinemeta: cinemeta, badge: badges[item.id])
                     }
                 }
                 .padding(.horizontal, 40)
@@ -501,13 +517,14 @@ struct PosterRow: View {
 struct MHPosterLink: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
+    var badge: String? = nil
     @FocusState private var isFocused: Bool
 
     var body: some View {
         NavigationLink {
             MediaDetailView(item: item, cinemeta: cinemeta)
         } label: {
-            PosterCard(item: item, isFocused: isFocused)
+            PosterCard(item: item, isFocused: isFocused, badge: badge)
         }
         .buttonStyle(.plain)
         .mhDisableNativeFocusEffect()
@@ -518,10 +535,11 @@ struct MHPosterLink: View {
 struct PosterCard: View {
     let item: MediaItem
     var isFocused: Bool = false
+    var badge: String? = nil
 
     private var cardWidth: CGFloat {
         #if os(tvOS)
-        215
+        290
         #else
         140
         #endif
@@ -529,7 +547,7 @@ struct PosterCard: View {
 
     private var cardHeight: CGFloat {
         #if os(tvOS)
-        320
+        430
         #else
         210
         #endif
@@ -542,10 +560,27 @@ struct PosterCard: View {
             } placeholder: {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Color.white.opacity(0.08))
-                    .overlay(ProgressView().tint(.white.opacity(0.6)))
+                    .overlay(
+                        Text(item.name)
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white)
+                            .padding(12)
+                    )
             }
             .frame(width: cardWidth, height: cardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(alignment: .top) {
+                if let badge {
+                    Text(badge)
+                        .font(.caption2.bold())
+                        .foregroundStyle(.yellow)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(10)
+                }
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
@@ -606,7 +641,7 @@ struct SearchView: View {
 
     private var columns: [GridItem] {
         #if os(tvOS)
-        [GridItem(.adaptive(minimum: 215), spacing: 30)]
+        [GridItem(.adaptive(minimum: 290), spacing: 40)]
         #else
         [GridItem(.adaptive(minimum: 120), spacing: 14)]
         #endif
@@ -678,6 +713,40 @@ struct SearchView: View {
     }
 }
 
+struct BrowseView: View {
+    @ObservedObject var cinemeta: CinemetaService
+    @EnvironmentObject var hubStore: MediaHubStore
+
+    private var items: [MediaItem] {
+        MediaFilterHelper.apply(
+            to: cinemeta.movies + cinemeta.series,
+            isKidsProfile: hubStore.activeProfile.isKids,
+            minImdbRating: 0, hideAnime: false, hideIndianCinema: false,
+            hideTalkNewsReality: false, hiddenLanguagesRaw: ""
+        )
+    }
+
+    private var columns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 290), spacing: 40)]
+        #else
+        [GridItem(.adaptive(minimum: 140), spacing: 14)]
+        #endif
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: columns, spacing: 40) {
+                ForEach(items) { item in
+                    MHPosterLink(item: item, cinemeta: cinemeta)
+                }
+            }
+            .padding(40)
+        }
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
+    }
+}
+
 struct MyListView: View {
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
@@ -688,7 +757,7 @@ struct MyListView: View {
 
     private var columns: [GridItem] {
         #if os(tvOS)
-        [GridItem(.adaptive(minimum: 215), spacing: 30)]
+        [GridItem(.adaptive(minimum: 290), spacing: 40)]
         #else
         [GridItem(.adaptive(minimum: 120), spacing: 14)]
         #endif
