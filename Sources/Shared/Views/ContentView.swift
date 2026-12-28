@@ -70,36 +70,97 @@ struct ContentView: View {
     }
 }
 
+/// Centrale filter-helper zodat Home en Search precies dezelfde Preferences gebruiken.
+enum MediaFilterHelper {
+    static func apply(
+        to items: [MediaItem],
+        isKidsProfile: Bool,
+        minImdbRating: Double,
+        hideAnime: Bool,
+        hideIndianCinema: Bool,
+        hideTalkNewsReality: Bool,
+        hiddenLanguagesRaw: String
+    ) -> [MediaItem] {
+        let hiddenLangs = Set(
+            hiddenLanguagesRaw
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                .filter { !$0.isEmpty }
+        )
+
+        return items.filter { item in
+            if minImdbRating > 0 {
+                let score = Double(item.imdbRating ?? "0") ?? 0
+                if score < minImdbRating { return false }
+            }
+
+            let genresLower = (item.genres ?? []).map { $0.lowercased() }
+            let combinedText = "\(item.name) \(item.description ?? "") \(genresLower.joined(separator: " "))".lowercased()
+
+            if hideAnime && genresLower.contains(where: { $0.contains("anime") }) {
+                return false
+            }
+
+            if hideIndianCinema {
+                let indianTerms = ["bollywood", "hindi", "telugu", "tamil", "malayalam", "indian"]
+                if indianTerms.contains(where: { combinedText.contains($0) }) {
+                    return false
+                }
+            }
+
+            if hideTalkNewsReality {
+                let blockedTV = ["talk-show", "talk show", "news", "reality-tv", "reality"]
+                if blockedTV.contains(where: { b in genresLower.contains(where: { $0.contains(b) }) }) {
+                    return false
+                }
+            }
+
+            if !hiddenLangs.isEmpty {
+                if hiddenLangs.contains(where: { combinedText.contains($0) }) {
+                    return false
+                }
+            }
+
+            if isKidsProfile {
+                let blockedKids = ["horror", "crime", "thriller"]
+                if genresLower.contains(where: { g in blockedKids.contains(g) }) {
+                    return false
+                }
+            }
+
+            return true
+        }
+    }
+}
+
 struct DiscoverView: View {
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
     @AppStorage("hideAnime") private var hideAnime: Bool = false
+    @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
+    @AppStorage("hideTalkNewsReality") private var hideTalkNewsReality: Bool = false
+    @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
+    @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
     @State private var heroIndex = 0
+
+    private let bannerTimer = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
     private func applyFilters(_ items: [MediaItem]) -> [MediaItem] {
-        items.filter { item in
-            if minImdbRating > 0 {
-                let score = Double(item.imdbRating ?? "0") ?? 0
-                if score < minImdbRating { return false }
-            }
-            if hideAnime, let genres = item.genres,
-               genres.contains(where: { $0.localizedCaseInsensitiveContains("anime") }) {
-                return false
-            }
-            if hubStore.activeProfile.isKids, let genres = item.genres {
-                let blocked = ["horror", "crime", "thriller"]
-                if genres.contains(where: { g in blocked.contains(g.lowercased()) }) {
-                    return false
-                }
-            }
-            return true
-        }
+        MediaFilterHelper.apply(
+            to: items,
+            isKidsProfile: hubStore.activeProfile.isKids,
+            minImdbRating: minImdbRating,
+            hideAnime: hideAnime,
+            hideIndianCinema: hideIndianCinema,
+            hideTalkNewsReality: hideTalkNewsReality,
+            hiddenLanguagesRaw: hiddenLanguagesRaw
+        )
     }
 
     private var heroItems: [MediaItem] {
@@ -124,6 +185,12 @@ struct DiscoverView: View {
                         .tabViewStyle(.page(indexDisplayMode: .automatic))
                         #endif
                         .frame(height: 360)
+                        .onReceive(bannerTimer) { _ in
+                            guard rotateHomeBanner, heroItems.count > 1 else { return }
+                            withAnimation(.easeInOut(duration: 0.45)) {
+                                heroIndex = (heroIndex + 1) % heroItems.count
+                            }
+                        }
                     }
 
                     if !hubStore.continueWatching.isEmpty {
@@ -168,7 +235,16 @@ struct HeroBannerView: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
+    @Environment(\.openURL) var openURL
+    @AppStorage("playTrailers") private var playTrailers: Bool = false
     let theme: AppTheme
+
+    private var trailerURL: URL? {
+        if let source = item.trailers?.first?.source, !source.isEmpty {
+            return URL(string: "https://www.youtube.com/watch?v=\(source)")
+        }
+        return nil
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -251,6 +327,21 @@ struct HeroBannerView: View {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
+
+                        if playTrailers, let tURL = trailerURL {
+                            Button {
+                                openURL(tURL)
+                            } label: {
+                                Label("Trailer", systemImage: "film")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .background(Color.white.opacity(0.18))
+                                    .foregroundStyle(.white)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     .padding(.top, 4)
                 }
@@ -348,7 +439,13 @@ struct PosterCard: View {
 
 struct SearchView: View {
     @ObservedObject var cinemeta: CinemetaService
+    @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
+    @AppStorage("hideAnime") private var hideAnime: Bool = false
+    @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
+    @AppStorage("hideTalkNewsReality") private var hideTalkNewsReality: Bool = false
+    @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
     @State private var query = ""
     @State private var results: [MediaItem] = []
     @State private var isSearching = false
@@ -356,17 +453,29 @@ struct SearchView: View {
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
     private let columns = [GridItem(.adaptive(minimum: 120), spacing: 14)]
 
+    private var filteredResults: [MediaItem] {
+        MediaFilterHelper.apply(
+            to: results,
+            isKidsProfile: hubStore.activeProfile.isKids,
+            minImdbRating: minImdbRating,
+            hideAnime: hideAnime,
+            hideIndianCinema: hideIndianCinema,
+            hideTalkNewsReality: hideTalkNewsReality,
+            hiddenLanguagesRaw: hiddenLanguagesRaw
+        )
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if isSearching {
                     ProgressView("Zoeken...")
                         .frame(maxWidth: .infinity, minHeight: 160)
-                } else if results.isEmpty && !query.isEmpty {
+                } else if filteredResults.isEmpty && !query.isEmpty {
                     Text("Geen resultaten voor \"\(query)\"")
                         .foregroundStyle(.secondary)
                         .padding()
-                } else if results.isEmpty {
+                } else if filteredResults.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 36))
@@ -378,7 +487,7 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
                     LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(results) { item in
+                        ForEach(filteredResults) { item in
                             NavigationLink {
                                 MediaDetailView(item: item, cinemeta: cinemeta)
                             } label: {
