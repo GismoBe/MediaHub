@@ -1,4 +1,5 @@
 import Foundation
+
 struct FetchedStream: Identifiable, Hashable {
     let id: String
     let quality: String
@@ -9,10 +10,15 @@ struct FetchedStream: Identifiable, Hashable {
     let url: String
     let isDebrid: Bool
     let qualityRank: Int
+    var fileSize: String? = nil
 }
 
 struct StremioStreamResponse: Decodable {
     let streams: [RawStremioStream]?
+
+    struct BehaviorHints: Decodable {
+        let videoSize: Int64?
+    }
 
     struct RawStremioStream: Decodable {
         let name: String?
@@ -20,6 +26,28 @@ struct StremioStreamResponse: Decodable {
         let description: String?
         let url: String?
         let infoHash: String?
+        let behaviorHints: BehaviorHints?
+    }
+}
+
+enum FileSizeParser {
+    /// Zet bytes om naar bijv. "14.2 GB" of "850 MB"
+    static func format(bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useGB, .useMB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: bytes)
+    }
+
+    /// Haalt een bestandsgrootte zoals "18.4 GB" of "920 MB" uit de tekst van de stream
+    static func extract(from text: String) -> String? {
+        let pattern = #"(?i)(\d+(?:[.,]\d+)?\s?(?:GB|MB|TB))"#
+        guard let range = text.range(of: pattern, options: .regularExpression) else {
+            return nil
+        }
+        return String(text[range])
+            .replacingOccurrences(of: ",", with: ".")
+            .uppercased()
     }
 }
 
@@ -86,7 +114,8 @@ enum StreamFetcherService {
                 provider: item.provider,
                 url: item.url,
                 isDebrid: item.isDebrid,
-                qualityRank: item.qualityRank
+                qualityRank: item.qualityRank,
+                fileSize: item.fileSize
             )
         }
     }
@@ -203,6 +232,13 @@ enum StreamFetcherService {
                     .first?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Stream"
 
+                let parsedSize: String? = {
+                    if let bytes = raw.behaviorHints?.videoSize, bytes > 0 {
+                        return FileSizeParser.format(bytes: bytes)
+                    }
+                    return FileSizeParser.extract(from: combinedText)
+                }()
+
                 let isDebrid = isDebridConfigured
                     || combinedText.localizedCaseInsensitiveContains("RD+")
                     || combinedText.localizedCaseInsensitiveContains("TB+")
@@ -219,7 +255,8 @@ enum StreamFetcherService {
                     provider: providerName,
                     url: streamURL,
                     isDebrid: isDebrid,
-                    qualityRank: rank
+                    qualityRank: rank,
+                    fileSize: parsedSize
                 )
             }
         } catch {
