@@ -101,7 +101,21 @@ enum StreamFetcherService {
             }
         }
 
-        let sorted = collected.sorted { $0.qualityRank > $1.qualityRank }
+        let preferred = UserDefaults.standard.string(forKey: "preferredQuality") ?? "Best available"
+let targetRank: Int = {
+    switch preferred {
+    case "1080p": return 3
+    case "720p":  return 2
+    default:      return 4
+    }
+}()
+
+let sorted = collected.sorted { a, b in
+    let aMatches = (a.qualityRank == targetRank)
+    let bMatches = (b.qualityRank == targetRank)
+    if aMatches != bMatches { return aMatches }
+    return a.qualityRank > b.qualityRank
+}
 
         return sorted.enumerated().map { idx, item in
             let isBest = (idx == 0 && !sorted.isEmpty)
