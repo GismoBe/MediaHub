@@ -1,0 +1,103 @@
+import Foundation
+
+/// Levert de rijen "Coming Soon" en "Because you watched" via TMDB.
+@MainActor
+enum HomeFeedService {
+    private struct Page: Decodable { let results: [Movie] }
+    private struct Movie: Decodable {
+        let id: Int
+        let title: String?
+        let name: String?
+        let poster_path: String?
+        let backdrop_path: String?
+        let overview: String?
+        let release_date: String?
+        let first_air_date: String?
+        let vote_average: Double?
+    }
+    private struct Find: Decodable {
+        let movie_results: [Movie]
+        let tv_results: [Movie]
+    }
+    private struct External: Decodable { let imdb_id: String? }
+
+    private static func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async -> T? {
+        var parts = URLComponents(string: "https://api.themoviedb.org/3/" + path)
+        var all = query
+        all["api_key"] = TMDBService.apiKey
+        parts?.queryItems = all.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = parts?.url,
+              let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: data)
+    }
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static func mediaItem(_ m: Movie, type: String) async -> MediaItem {
+        let kind = type == "series" ? "tv" : "movie"
+        let ext: External? = await get("\(kind)/\(m.id)/external_ids")
+        let date = m.release_date ?? m.first_air_date ?? ""
+        let score = m.vote_average ?? 0
+        return MediaItem(
+            id: ext?.imdb_id ?? "tmdb:\(m.id)",
+            name: m.title ?? m.name ?? "",
+            type: type,
+            poster: m.poster_path.map { "https://image.tmdb.org/t/p/w500" + $0 },
+            background: m.backdrop_path.map { "https://image.tmdb.org/t/p/w1280" + $0 },
+            description: m.overview,
+            releaseInfo: String(date.prefix(4)),
+            imdbRating: score > 0 ? String(format: "%.1f", score) : nil,
+            genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil
+        )
+    }
+
+    /// Films die binnenkort in de bioscoop komen, op datum, met een label per id.
+    static func comingSoon() async -> (items: [MediaItem], badges: [String: String]) {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        let page: Page? = await get("discover/movie", [
+            "region": Locale.current.region?.identifier ?? "BE",
+            "with_release_type": "2|3",
+            "release_date.gte": dayFormat.string(from: tomorrow),
+            "sort_by": "popularity.desc"
+        ])
+        let soon = (page?.results ?? []).prefix(15)
+            .sorted { ($0.release_date ?? "") < ($1.release_date ?? "") }
+
+        var items: [MediaItem] = []
+        var badges: [String: String] = [:]
+        for movie in soon {
+            let item = await mediaItem(movie, type: "movie")
+            items.append(item)
+            if let raw = movie.release_date, let date = dayFormat.date(from: raw) {
+                let when = Calendar.current.isDateInTomorrow(date)
+                    ? "tomorrow"
+                    : date.formatted(.dateTime.day().month(.abbreviated))
+                badges[item.id] = "In cinemas • " + when
+            }
+        }
+        return (items, badges)
+    }
+
+    static func recommendations(for watched: MediaItem) async -> [MediaItem] {
+        let isSeries = watched.type == "series"
+        var tmdbId: Int?
+        if watched.id.hasPrefix("tmdb:") {
+            tmdbId = Int(watched.id.dropFirst(5))
+        } else {
+            let found: Find? = await get("find/\(watched.id)", ["external_source": "imdb_id"])
+            tmdbId = isSeries ? found?.tv_results.first?.id : found?.movie_results.first?.id
+        }
+        guard let tmdbId else { return [] }
+        let page: Page? = await get("\(isSeries ? "tv" : "movie")/\(tmdbId)/recommendations")
+        var items: [MediaItem] = []
+        for movie in (page?.results ?? []).prefix(15) {
+            items.append(await mediaItem(movie, type: watched.type))
+        }
+        return items
+    }
+}
