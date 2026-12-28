@@ -5,39 +5,59 @@ struct ContentView: View {
     @StateObject private var sourcesStore = StreamingSourcesStore()
     @StateObject private var hubStore = MediaHubStore()
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @AppStorage("autoSelectDefaultProfile") private var autoSelectDefault: Bool = false
+    @AppStorage("defaultProfileId") private var defaultProfileId: String = ""
+    @State private var didSelectProfile = false
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
     var body: some View {
-        TabView {
-            NavigationStack {
-                DiscoverView(cinemeta: cinemeta)
-            }
-            .tabItem {
-                Label("Home", systemImage: "house")
-            }
+        Group {
+            if !didSelectProfile && !autoSelectDefault {
+                ProfilePickerView {
+                    withAnimation(.easeInOut) {
+                        didSelectProfile = true
+                    }
+                }
+            } else {
+                TabView {
+                    NavigationStack {
+                        DiscoverView(cinemeta: cinemeta)
+                    }
+                    .tabItem {
+                        Label("Home", systemImage: "house")
+                    }
 
-            NavigationStack {
-                SearchView(cinemeta: cinemeta)
-            }
-            .tabItem {
-                Label("Search", systemImage: "magnifyingglass")
-            }
+                    NavigationStack {
+                        SearchView(cinemeta: cinemeta)
+                    }
+                    .tabItem {
+                        Label("Search", systemImage: "magnifyingglass")
+                    }
 
-            NavigationStack {
-                MyListView(cinemeta: cinemeta)
-            }
-            .tabItem {
-                Label("My List", systemImage: "bookmark")
-            }
+                    NavigationStack {
+                        MyListView(cinemeta: cinemeta)
+                    }
+                    .tabItem {
+                        Label("My List", systemImage: "bookmark")
+                    }
 
-            NavigationStack {
-                SettingsView()
-            }
-            .tabItem {
-                Label("Settings", systemImage: "gearshape")
+                    NavigationStack {
+                        SettingsView()
+                    }
+                    .tabItem {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+                .onAppear {
+                    if autoSelectDefault,
+                       !defaultProfileId.isEmpty,
+                       hubStore.profiles.contains(where: { $0.id == defaultProfileId }) {
+                        hubStore.activeProfileId = defaultProfileId
+                    }
+                }
             }
         }
         .tint(theme.accent)
