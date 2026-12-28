@@ -172,7 +172,7 @@ struct DiscoverView: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             bgColor.ignoresSafeArea()
 
             ScrollView {
@@ -238,10 +238,36 @@ struct DiscoverView: View {
                 }
                 .padding(.bottom, 48)
             }
+
+            HStack {
+                MHBundleImage(name: "mh_logo_header")
+                    .scaledToFit()
+                    .frame(height: 44)
+                Spacer()
+            }
+            .padding(.horizontal, tvOSHorizontalPadding)
+            .padding(.top, tvOSTopPadding)
+            .allowsHitTesting(false)
         }
         #if !os(tvOS)
         .navigationTitle("MediaHub")
         .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private var tvOSHorizontalPadding: CGFloat {
+        #if os(tvOS)
+        60
+        #else
+        20
+        #endif
+    }
+
+    private var tvOSTopPadding: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        14
         #endif
     }
 
@@ -309,18 +335,6 @@ struct HeroBannerView: View {
                 )
             )
 
-            VStack {
-                HStack {
-                    MHBundleImage(name: "mh_logo_header")
-                        .scaledToFit()
-                        .frame(height: 44)
-                    Spacer()
-                }
-                .padding(.horizontal, 40)
-                .padding(.top, 28)
-                Spacer()
-            }
-
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.name)
                     .font(.largeTitle.bold())
@@ -369,6 +383,7 @@ struct HeroBannerView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .mhDisableNativeFocusEffect()
                     .focused($isMyListFocused)
 
                     if playTrailers, let tURL = trailerURL {
@@ -384,6 +399,7 @@ struct HeroBannerView: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .mhDisableNativeFocusEffect()
                         .focused($isTrailerFocused)
                     }
                 }
@@ -418,6 +434,7 @@ struct MHHeroDetailsLink: View {
             )
         }
         .buttonStyle(.plain)
+        .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
 }
@@ -469,7 +486,7 @@ struct PosterRow: View {
             .padding(.horizontal, 40)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 24) {
+                LazyHStack(spacing: 24) {
                     ForEach(items) { item in
                         MHPosterLink(item: item, cinemeta: cinemeta)
                     }
@@ -493,6 +510,7 @@ struct MHPosterLink: View {
             PosterCard(item: item, isFocused: isFocused)
         }
         .buttonStyle(.plain)
+        .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
 }
@@ -532,7 +550,6 @@ struct PosterCard: View {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
             )
-            .shadow(color: .black.opacity(isFocused ? 0.75 : 0.45), radius: isFocused ? 18 : 8, y: 8)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
@@ -729,4 +746,4 @@ struct MHBundleImage: View {
                 .foregroundStyle(.white)
         }
     }
-} 
+}
