@@ -32,6 +32,14 @@ struct MediaDetailView: View {
         VideoPlayerType(rawValue: defaultPlayerRaw) ?? .aetherEngine
     }
 
+    private var heroHeight: CGFloat {
+        #if os(tvOS)
+        420
+        #else
+        300
+        #endif
+    }
+
     private var allRegularEpisodes: [CinemetaEpisode] {
         (current.videos ?? []).filter { ($0.season ?? 0) > 0 }
     }
@@ -73,7 +81,7 @@ struct MediaDetailView: View {
                         } placeholder: {
                             theme.cardBackground
                         }
-                        .frame(width: geo.size.width, height: 300)
+                        .frame(width: geo.size.width, height: heroHeight)
                         .clipped()
                         .overlay(
                             LinearGradient(
@@ -129,18 +137,18 @@ struct MediaDetailView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 14)
                         .frame(width: geo.size.width, alignment: .leading)
                     }
-                    .frame(width: geo.size.width, height: 300)
+                    .frame(width: geo.size.width, height: heroHeight)
                     .clipped()
                 }
-                .frame(height: 300)
+                .frame(height: heroHeight)
 
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
                     // Knoppenbalk: Play | + My List | Trailer
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Button {
                             if let best = fetchedStreams.first {
                                 let playTitle = current.type == "series"
@@ -258,13 +266,18 @@ struct MediaDetailView: View {
                                                 .foregroundStyle(selectedSeason == season ? .black : .white)
                                                 .clipShape(Capsule())
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
                                     }
                                 }
+                                .padding(.vertical, 6)
                             }
 
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) {
+                                HStack(spacing: 16) {
                                     ForEach(episodesForSelectedSeason) { ep in
                                         let epNum = ep.episode ?? 1
                                         let watched = hubStore.isEpisodeWatched(
@@ -290,9 +303,14 @@ struct MediaDetailView: View {
                                                 }
                                             )
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
                                     }
                                 }
+                                .padding(.vertical, 10)
                             }
                         }
                     }
@@ -372,7 +390,11 @@ struct MediaDetailView: View {
                                         }
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     }
+                                    #if os(tvOS)
+                                    .buttonStyle(.card)
+                                    #else
                                     .buttonStyle(.plain)
+                                    #endif
 
                                     HStack(spacing: 10) {
                                         // Downloadknop voor offline opslaan
@@ -401,7 +423,11 @@ struct MediaDetailView: View {
                                             .background(Color.white.opacity(0.08))
                                             .clipShape(Circle())
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
 
                                         // Afspeelknop
                                         Button {
@@ -415,7 +441,11 @@ struct MediaDetailView: View {
                                                 .foregroundStyle(theme.accent)
                                                 .frame(width: 28, height: 32)
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
                                     }
                                 }
                                 .padding(14)
@@ -429,18 +459,27 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // OpenSubtitles-resultaten (tik om actieve ondertitel te kiezen)
+                    // OpenSubtitles-resultaten (genummerd per taal: ENG 1, ENG 2, ...)
                     if useOpenSubtitlesAddon && !subtitles.isEmpty {
+                        let visibleSubs = Array(subtitles.prefix(8))
                         VStack(alignment: .leading, spacing: 10) {
                             MHSectionHeader(title: "Subtitles (OpenSubtitles v3)")
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(subtitles.prefix(8)) { sub in
+                                HStack(spacing: 10) {
+                                    ForEach(Array(visibleSubs.enumerated()), id: \.element.id) { index, sub in
                                         let isSelected = selectedSubtitleURL?.absoluteString == sub.url
+                                        let langUpper = sub.lang.uppercased()
+                                        let countUpToNow = visibleSubs[0...index]
+                                            .filter { $0.lang.uppercased() == langUpper }
+                                            .count
+                                        let labelText = visibleSubs.filter({ $0.lang.uppercased() == langUpper }).count > 1
+                                            ? "\(langUpper) \(countUpToNow)"
+                                            : langUpper
+
                                         Button {
                                             selectedSubtitleURL = URL(string: sub.url)
                                         } label: {
-                                            Text(sub.lang.uppercased())
+                                            Text(labelText)
                                                 .font(.caption2.bold())
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 6)
@@ -448,9 +487,14 @@ struct MediaDetailView: View {
                                                 .foregroundStyle(isSelected ? .black : theme.accent)
                                                 .clipShape(Capsule())
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
                                     }
                                 }
+                                .padding(.vertical, 6)
                             }
                         }
                     }
@@ -528,16 +572,21 @@ struct MediaDetailView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             MHSectionHeader(title: "More like this")
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
+                                HStack(spacing: 16) {
                                     ForEach(similarItems) { sim in
                                         NavigationLink {
                                             MediaDetailView(item: sim, cinemeta: cinemeta)
                                         } label: {
                                             PosterCard(item: sim)
                                         }
+                                        #if os(tvOS)
+                                        .buttonStyle(.card)
+                                        #else
                                         .buttonStyle(.plain)
+                                        #endif
                                     }
                                 }
+                                .padding(.vertical, 10)
                             }
                         }
                     }
@@ -547,8 +596,8 @@ struct MediaDetailView: View {
             .padding(.bottom, 32)
         }
         .background(theme.background.ignoresSafeArea())
-        .navigationTitle(current.name)
         #if !os(tvOS)
+        .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task {
@@ -643,6 +692,22 @@ struct EpisodeCardView: View {
     var isWatched: Bool = false
     var onToggleWatched: (() -> Void)? = nil
 
+    private var cardWidth: CGFloat {
+        #if os(tvOS)
+        300
+        #else
+        260
+        #endif
+    }
+
+    private var cardHeight: CGFloat {
+        #if os(tvOS)
+        170
+        #else
+        150
+        #endif
+    }
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             AsyncImage(url: URL(string: episode.thumbnail ?? "")) { image in
@@ -650,7 +715,7 @@ struct EpisodeCardView: View {
             } placeholder: {
                 theme.cardBackground
             }
-            .frame(width: 260, height: 150)
+            .frame(width: cardWidth, height: cardHeight)
             .clipped()
             .overlay(
                 LinearGradient(
@@ -672,7 +737,11 @@ struct EpisodeCardView: View {
                                 .background(Color.black.opacity(0.45))
                                 .clipShape(Circle())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                         .padding(8)
                     }
                     Spacer()
@@ -708,7 +777,7 @@ struct EpisodeCardView: View {
             }
             .padding(12)
         }
-        .frame(width: 260, height: 150)
+        .frame(width: cardWidth, height: cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
