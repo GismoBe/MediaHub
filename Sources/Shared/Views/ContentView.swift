@@ -9,12 +9,15 @@ struct ContentView: View {
     @AppStorage("defaultProfileId") private var defaultProfileId: String = ""
     @State private var didSelectProfile = false
 
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
     var body: some View {
-        Group {
+        ZStack {
+            bgColor.ignoresSafeArea()
+
             if !didSelectProfile && !autoSelectDefault {
                 ProfilePickerView {
                     withAnimation(.easeInOut) {
@@ -51,6 +54,7 @@ struct ContentView: View {
                         Label("Settings", systemImage: "gearshape")
                     }
                 }
+                .toolbarBackground(.hidden, for: .tabBar)
                 .onAppear {
                     if autoSelectDefault,
                        !defaultProfileId.isEmpty,
@@ -70,7 +74,6 @@ struct ContentView: View {
     }
 }
 
-/// Centrale filter-helper zodat Home en Search precies dezelfde Preferences gebruiken.
 enum MediaFilterHelper {
     static func apply(
         to items: [MediaItem],
@@ -169,69 +172,73 @@ struct DiscoverView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
-                if cinemeta.isLoading {
-                    ProgressView("Laden...")
-                        .frame(maxWidth: .infinity, minHeight: 360)
-                } else {
-                    #if !os(tvOS)
-                    if !heroItems.isEmpty {
-                        TabView(selection: $heroIndex) {
-                            ForEach(Array(heroItems.enumerated()), id: \.element.id) { idx, item in
-                                HeroBannerView(item: item, cinemeta: cinemeta, theme: theme, height: 360)
-                                    .tag(idx)
+        ZStack {
+            bgColor.ignoresSafeArea()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 36) {
+                    if cinemeta.isLoading {
+                        ProgressView("Laden...")
+                            .tint(theme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 360)
+                    } else {
+                        #if !os(tvOS)
+                        if !heroItems.isEmpty {
+                            TabView(selection: $heroIndex) {
+                                ForEach(Array(heroItems.enumerated()), id: \.element.id) { idx, item in
+                                    HeroBannerView(item: item, cinemeta: cinemeta, theme: theme, height: 360)
+                                        .tag(idx)
+                                }
                             }
-                        }
-                        .tabViewStyle(.page(indexDisplayMode: .automatic))
-                        .frame(height: 360)
-                        .onReceive(bannerTimer) { _ in
-                            guard rotateHomeBanner, heroItems.count > 1 else { return }
-                            withAnimation(.easeInOut(duration: 0.45)) {
-                                heroIndex = (heroIndex + 1) % heroItems.count
-                            }
-                        }
-                    }
-                    #else
-                    if !heroItems.isEmpty {
-                        let safeIndex = min(heroIndex, heroItems.count - 1)
-                        HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 420)
-                            .id(heroItems[safeIndex].id)
-                            .transition(.opacity)
+                            .tabViewStyle(.page(indexDisplayMode: .automatic))
+                            .frame(height: 360)
                             .onReceive(bannerTimer) { _ in
                                 guard rotateHomeBanner, heroItems.count > 1 else { return }
                                 withAnimation(.easeInOut(duration: 0.45)) {
                                     heroIndex = (heroIndex + 1) % heroItems.count
                                 }
                             }
-                    }
-                    #endif
+                        }
+                        #else
+                        if !heroItems.isEmpty {
+                            let safeIndex = min(heroIndex, heroItems.count - 1)
+                            HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 420)
+                                .id(heroItems[safeIndex].id)
+                                .transition(.opacity)
+                                .onReceive(bannerTimer) { _ in
+                                    guard rotateHomeBanner, heroItems.count > 1 else { return }
+                                    withAnimation(.easeInOut(duration: 0.45)) {
+                                        heroIndex = (heroIndex + 1) % heroItems.count
+                                    }
+                                }
+                        }
+                        #endif
 
-                    if !hubStore.continueWatching.isEmpty {
-                        PosterRow(
-                            title: "CONTINUE WATCHING",
-                            subtitle: "Pick up where you left off",
-                            items: hubStore.continueWatching,
-                            cinemeta: cinemeta
-                        )
-                    }
-
-                    ForEach(hubStore.homeRows.filter { $0.isEnabled }) { row in
-                        let items = applyFilters(itemsForRow(row.id))
-                        if !items.isEmpty {
+                        if !hubStore.continueWatching.isEmpty {
                             PosterRow(
-                                title: row.title.uppercased(),
-                                subtitle: subtitleForRow(row.id),
-                                items: items,
+                                title: "CONTINUE WATCHING",
+                                subtitle: "Pick up where you left off",
+                                items: hubStore.continueWatching,
                                 cinemeta: cinemeta
                             )
                         }
+
+                        ForEach(hubStore.homeRows.filter { $0.isEnabled }) { row in
+                            let items = applyFilters(itemsForRow(row.id))
+                            if !items.isEmpty {
+                                PosterRow(
+                                    title: row.title.uppercased(),
+                                    subtitle: subtitleForRow(row.id),
+                                    items: items,
+                                    cinemeta: cinemeta
+                                )
+                            }
+                        }
                     }
                 }
+                .padding(.bottom, 48)
             }
-            .padding(.bottom, 48)
         }
-        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("MediaHub")
         .navigationBarTitleDisplayMode(.inline)
@@ -299,6 +306,18 @@ struct HeroBannerView: View {
                 )
             )
 
+            VStack {
+                HStack {
+                    MHBundleImage(name: "mh_logo_header")
+                        .scaledToFit()
+                        .frame(height: 44)
+                    Spacer()
+                }
+                .padding(.horizontal, 40)
+                .padding(.top, 28)
+                Spacer()
+            }
+
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.name)
                     .font(.largeTitle.bold())
@@ -336,58 +355,29 @@ struct HeroBannerView: View {
                     NavigationLink {
                         MediaDetailView(item: item, cinemeta: cinemeta)
                     } label: {
-                        Label("Details", systemImage: "play.fill")
-                            .font(.subheadline.bold())
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 12)
-                            .background(theme.accent)
-                            .foregroundStyle(.black)
-                            .clipShape(Capsule())
+                        MHPillLabel(title: "Details", icon: "play.fill", isPrimary: true, accent: theme.accent)
                     }
-                    #if os(tvOS)
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.accent)
-                    #else
                     .buttonStyle(.plain)
-                    #endif
 
                     Button {
                         hubStore.toggleMyList(item)
                     } label: {
-                        Label(
-                            hubStore.isInMyList(item) ? "In My List" : "My List",
-                            systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
+                        MHPillLabel(
+                            title: hubStore.isInMyList(item) ? "In My List" : "My List",
+                            icon: hubStore.isInMyList(item) ? "checkmark" : "plus",
+                            isPrimary: false,
+                            accent: theme.accent
                         )
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                        .background(Color.white.opacity(0.15))
-                        .foregroundStyle(.white)
-                        .clipShape(Capsule())
                     }
-                    #if os(tvOS)
-                    .buttonStyle(.bordered)
-                    #else
                     .buttonStyle(.plain)
-                    #endif
 
                     if playTrailers, let tURL = trailerURL {
                         Button {
                             openURL(tURL)
                         } label: {
-                            Label("Trailer", systemImage: "film")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(Color.white.opacity(0.15))
-                                .foregroundStyle(.white)
-                                .clipShape(Capsule())
+                            MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
                         }
-                        #if os(tvOS)
-                        .buttonStyle(.bordered)
-                        #else
                         .buttonStyle(.plain)
-                        #endif
                     }
                 }
                 .padding(.top, 4)
@@ -399,6 +389,31 @@ struct HeroBannerView: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipped()
+    }
+}
+
+struct MHPillLabel: View {
+    let title: String
+    let icon: String
+    let isPrimary: Bool
+    let accent: Color
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Label(title, systemImage: icon)
+            .font(.subheadline.bold())
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(isPrimary ? accent : Color.white.opacity(isFocused ? 0.24 : 0.14))
+            .foregroundStyle(isPrimary ? .black : .white)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2.5)
+            )
+            .scaleEffect(isFocused ? 1.05 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: isFocused)
+            .focused($isFocused)
     }
 }
 
@@ -480,15 +495,15 @@ struct PosterCard: View {
             } placeholder: {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Color.white.opacity(0.08))
-                    .overlay(ProgressView())
+                    .overlay(ProgressView().tint(.white.opacity(0.6)))
             }
             .frame(width: cardWidth, height: cardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(isFocused ? Color.white : Color.clear, lineWidth: 4)
+                    .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
             )
-            .shadow(color: isFocused ? Color.white.opacity(0.28) : .black.opacity(0.4), radius: isFocused ? 18 : 8, y: 6)
+            .shadow(color: .black.opacity(isFocused ? 0.75 : 0.45), radius: isFocused ? 18 : 8, y: 8)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
@@ -522,7 +537,7 @@ struct PosterCard: View {
                 }
             }
         }
-        .scaleEffect(isFocused ? 1.07 : 1.0)
+        .scaleEffect(isFocused ? 1.06 : 1.0)
         .animation(.easeOut(duration: 0.16), value: isFocused)
     }
 }
@@ -564,36 +579,40 @@ struct SearchView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if isSearching {
-                    ProgressView("Zoeken...")
-                        .frame(maxWidth: .infinity, minHeight: 160)
-                } else if filteredResults.isEmpty && !query.isEmpty {
-                    Text("Geen resultaten voor \"\(query)\"")
-                        .foregroundStyle(.secondary)
-                        .padding(40)
-                } else if filteredResults.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 36))
-                            .foregroundStyle(theme.accent)
-                        Text("Zoek films en series")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 260)
-                } else {
-                    LazyVGrid(columns: columns, spacing: 32) {
-                        ForEach(filteredResults) { item in
-                            MHPosterLink(item: item, cinemeta: cinemeta)
+        ZStack {
+            bgColor.ignoresSafeArea()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if isSearching {
+                        ProgressView("Zoeken...")
+                            .tint(theme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 160)
+                    } else if filteredResults.isEmpty && !query.isEmpty {
+                        Text("Geen resultaten voor \"\(query)\"")
+                            .foregroundStyle(.secondary)
+                            .padding(40)
+                    } else if filteredResults.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 36))
+                                .foregroundStyle(theme.accent)
+                            Text("Zoek films en series")
+                                .font(.headline)
+                                .foregroundStyle(.white)
                         }
+                        .frame(maxWidth: .infinity, minHeight: 260)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 32) {
+                            ForEach(filteredResults) { item in
+                                MHPosterLink(item: item, cinemeta: cinemeta)
+                            }
+                        }
+                        .padding(40)
                     }
-                    .padding(40)
                 }
             }
         }
-        .background(bgColor.ignoresSafeArea())
         .navigationTitle("Search")
         .searchable(text: $query, prompt: "Films of series zoeken...")
         .onSubmit(of: .search) {
@@ -630,32 +649,48 @@ struct MyListView: View {
     }
 
     var body: some View {
-        ScrollView {
-            if hubStore.myList.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "bookmark")
-                        .font(.system(size: 36))
-                        .foregroundStyle(theme.accent)
-                    Text("Je lijst is nog leeg")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text("Tik op + My List bij een film of serie om hem hier op te slaan.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
-                .frame(maxWidth: .infinity, minHeight: 320)
-            } else {
-                LazyVGrid(columns: columns, spacing: 32) {
-                    ForEach(hubStore.myList) { item in
-                        MHPosterLink(item: item, cinemeta: cinemeta)
+        ZStack {
+            bgColor.ignoresSafeArea()
+
+            ScrollView {
+                if hubStore.myList.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "bookmark")
+                            .font(.system(size: 36))
+                            .foregroundStyle(theme.accent)
+                        Text("Je lijst is nog leeg")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Text("Tik op + My List bij een film of serie om hem hier op te slaan.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
                     }
+                    .frame(maxWidth: .infinity, minHeight: 320)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 32) {
+                        ForEach(hubStore.myList) { item in
+                            MHPosterLink(item: item, cinemeta: cinemeta)
+                        }
+                    }
+                    .padding(40)
                 }
-                .padding(40)
             }
         }
-        .background(bgColor.ignoresSafeArea())
         .navigationTitle("My List")
+    }
+}
+
+struct MHBundleImage: View {
+    let name: String
+    var body: some View {
+        if let path = Bundle.main.path(forResource: name, ofType: "png"),
+           let uiImage = UIImage(contentsOfFile: path) {
+            Image(uiImage: uiImage)
+                .resizable()
+        } else {
+            Color.clear
+        }
     }
 }
