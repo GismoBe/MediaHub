@@ -44,9 +44,21 @@ struct ProfilePickerView: View {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
-    private let gridColumns = [
-        GridItem(.adaptive(minimum: 100), spacing: 24)
-    ]
+    private var avatarSize: CGFloat {
+        #if os(tvOS)
+        120
+        #else
+        96
+        #endif
+    }
+
+    private var gridColumns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 150), spacing: 36)]
+        #else
+        [GridItem(.adaptive(minimum: 100), spacing: 24)]
+        #endif
+    }
 
     var body: some View {
         ZStack {
@@ -57,8 +69,8 @@ struct ProfilePickerView: View {
                 VStack(spacing: 20) {
                     Circle()
                         .fill(Color(hex: welcomeColorHex))
-                        .frame(width: 120, height: 120)
-                        .overlay(Text(welcomeEmoji).font(.system(size: 60)))
+                        .frame(width: 140, height: 140)
+                        .overlay(Text(welcomeEmoji).font(.system(size: 68)))
                         .shadow(color: Color(hex: welcomeColorHex).opacity(0.45), radius: 24)
 
                     Text("Welcome back, \(name)")
@@ -78,7 +90,7 @@ struct ProfilePickerView: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.95))
 
-                    LazyVGrid(columns: gridColumns, spacing: 24) {
+                    LazyVGrid(columns: gridColumns, spacing: 28) {
                         ForEach(hubStore.profiles) { profile in
                             Button {
                                 if isEditing {
@@ -98,14 +110,14 @@ struct ProfilePickerView: View {
                                     onProfileSelected()
                                 }
                             } label: {
-                                VStack(spacing: 10) {
+                                VStack(spacing: 12) {
                                     ZStack(alignment: .topTrailing) {
                                         Circle()
                                             .fill(Color(hex: profile.avatarColorHex))
-                                            .frame(width: 96, height: 96)
+                                            .frame(width: avatarSize, height: avatarSize)
                                             .overlay(
                                                 Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
-                                                    .font(.system(size: 46))
+                                                    .font(.system(size: avatarSize * 0.48))
                                             )
 
                                         if isEditing {
@@ -136,18 +148,23 @@ struct ProfilePickerView: View {
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
                                 }
+                                .padding(8)
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.card)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
 
                         Button {
                             showAddSheet = true
                         } label: {
-                            VStack(spacing: 10) {
+                            VStack(spacing: 12) {
                                 Circle()
                                     .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
                                     .foregroundStyle(.white.opacity(0.35))
-                                    .frame(width: 96, height: 96)
+                                    .frame(width: avatarSize, height: avatarSize)
                                     .overlay(
                                         Image(systemName: "plus")
                                             .font(.system(size: 32, weight: .light))
@@ -158,8 +175,13 @@ struct ProfilePickerView: View {
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.white.opacity(0.8))
                             }
+                            .padding(8)
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                     .padding(.horizontal, 28)
 
@@ -176,7 +198,11 @@ struct ProfilePickerView: View {
                             .background(Color.white.opacity(0.1))
                             .clipShape(Capsule())
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.card)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                     .padding(.top, 8)
 
                     Spacer()
@@ -253,21 +279,25 @@ private struct AddProfileSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
 
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
                             ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
                                 Button {
                                     selectedEmoji = emoji
                                 } label: {
                                     Text(emoji)
                                         .font(.title2)
-                                        .frame(width: 48, height: 48)
+                                        .frame(width: 52, height: 52)
                                         .background(selectedEmoji == emoji ? theme.accent.opacity(0.3) : Color.white.opacity(0.06))
                                         .clipShape(Circle())
                                         .overlay(
                                             Circle().stroke(selectedEmoji == emoji ? theme.accent : Color.clear, lineWidth: 2)
                                         )
                                 }
+                                #if os(tvOS)
+                                .buttonStyle(.card)
+                                #else
                                 .buttonStyle(.plain)
+                                #endif
                             }
                         }
                     }
@@ -278,13 +308,21 @@ private struct AddProfileSheet: View {
                             .foregroundStyle(.white)
                         HStack(spacing: 12) {
                             ForEach(colorOptions, id: \.self) { hex in
-                                Circle()
-                                    .fill(Color(hex: hex))
-                                    .frame(width: 32, height: 32)
-                                    .overlay(
-                                        Circle().stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
-                                    )
-                                    .onTapGesture { selectedColorHex = hex }
+                                Button {
+                                    selectedColorHex = hex
+                                } label: {
+                                    Circle()
+                                        .fill(Color(hex: hex))
+                                        .frame(width: 36, height: 36)
+                                        .overlay(
+                                            Circle().stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
+                                        )
+                                }
+                                #if os(tvOS)
+                                .buttonStyle(.card)
+                                #else
+                                .buttonStyle(.plain)
+                                #endif
                             }
                         }
                     }
@@ -343,7 +381,7 @@ private struct EditProfileEmojiSheet: View {
                             .font(.title3.bold())
                             .foregroundStyle(.white)
 
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
                             ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
                                 Button {
                                     selectedEmoji = emoji
@@ -351,14 +389,18 @@ private struct EditProfileEmojiSheet: View {
                                 } label: {
                                     Text(emoji)
                                         .font(.title2)
-                                        .frame(width: 48, height: 48)
+                                        .frame(width: 52, height: 52)
                                         .background(selectedEmoji == emoji ? theme.accent.opacity(0.3) : Color.white.opacity(0.06))
                                         .clipShape(Circle())
                                         .overlay(
                                             Circle().stroke(selectedEmoji == emoji ? theme.accent : Color.clear, lineWidth: 2)
                                         )
                                 }
+                                #if os(tvOS)
+                                .buttonStyle(.card)
+                                #else
                                 .buttonStyle(.plain)
+                                #endif
                             }
                         }
 
@@ -377,7 +419,11 @@ private struct EditProfileEmojiSheet: View {
                             .background(Color.white.opacity(0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
 
                         if hubStore.profiles.count > 1 {
                             Button(role: .destructive) {
@@ -391,7 +437,11 @@ private struct EditProfileEmojiSheet: View {
                                     .foregroundStyle(.red)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.card)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
                     }
                 }
