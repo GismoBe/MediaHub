@@ -151,6 +151,14 @@ struct DiscoverView: View {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
+    private var heroHeight: CGFloat {
+        #if os(tvOS)
+        520
+        #else
+        360
+        #endif
+    }
+
     private func applyFilters(_ items: [MediaItem]) -> [MediaItem] {
         MediaFilterHelper.apply(
             to: items,
@@ -177,14 +185,14 @@ struct DiscoverView: View {
                     if !heroItems.isEmpty {
                         TabView(selection: $heroIndex) {
                             ForEach(Array(heroItems.enumerated()), id: \.element.id) { idx, item in
-                                HeroBannerView(item: item, cinemeta: cinemeta, theme: theme)
+                                HeroBannerView(item: item, cinemeta: cinemeta, theme: theme, height: heroHeight)
                                     .tag(idx)
                             }
                         }
                         #if !os(tvOS)
                         .tabViewStyle(.page(indexDisplayMode: .automatic))
                         #endif
-                        .frame(height: 360)
+                        .frame(height: heroHeight)
                         .onReceive(bannerTimer) { _ in
                             guard rotateHomeBanner, heroItems.count > 1 else { return }
                             withAnimation(.easeInOut(duration: 0.45)) {
@@ -209,11 +217,11 @@ struct DiscoverView: View {
                     }
                 }
             }
-            .padding(.bottom, 28)
+            .padding(.bottom, 36)
         }
         .background(theme.background.ignoresSafeArea())
-        .navigationTitle("MediaHub")
         #if !os(tvOS)
+        .navigationTitle("MediaHub")
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
@@ -238,6 +246,7 @@ struct HeroBannerView: View {
     @Environment(\.openURL) var openURL
     @AppStorage("playTrailers") private var playTrailers: Bool = false
     let theme: AppTheme
+    var height: CGFloat = 360
 
     private var trailerURL: URL? {
         if let source = item.trailers?.first?.source, !source.isEmpty {
@@ -256,7 +265,7 @@ struct HeroBannerView: View {
                 } placeholder: {
                     theme.cardBackground
                 }
-                .frame(width: geo.size.width, height: 360)
+                .frame(width: geo.size.width, height: height)
                 .clipped()
                 .overlay(
                     LinearGradient(
@@ -310,7 +319,11 @@ struct HeroBannerView: View {
                                 .foregroundStyle(.black)
                                 .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
 
                         Button {
                             hubStore.toggleMyList(item)
@@ -326,7 +339,11 @@ struct HeroBannerView: View {
                             .foregroundStyle(.white)
                             .clipShape(Capsule())
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
 
                         if playTrailers, let tURL = trailerURL {
                             Button {
@@ -340,19 +357,23 @@ struct HeroBannerView: View {
                                     .foregroundStyle(.white)
                                     .clipShape(Capsule())
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.card)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
                     }
                     .padding(.top, 4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 34)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
                 .frame(width: geo.size.width, alignment: .leading)
             }
-            .frame(width: geo.size.width, height: 360)
+            .frame(width: geo.size.width, height: height)
             .clipped()
         }
-        .frame(height: 360)
+        .frame(height: height)
     }
 }
 
@@ -362,14 +383,14 @@ struct PosterRow: View {
     @ObservedObject var cinemeta: CinemetaService
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(title)
                 .font(.title3.bold())
                 .foregroundStyle(.white)
                 .padding(.horizontal)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
+                HStack(spacing: 18) {
                     ForEach(items) { item in
                         NavigationLink {
                             MediaDetailView(item: item, cinemeta: cinemeta)
@@ -384,6 +405,7 @@ struct PosterRow: View {
                     }
                 }
                 .padding(.horizontal)
+                .padding(.vertical, 12)
             }
         }
     }
@@ -391,6 +413,22 @@ struct PosterRow: View {
 
 struct PosterCard: View {
     let item: MediaItem
+
+    private var cardWidth: CGFloat {
+        #if os(tvOS)
+        200
+        #else
+        140
+        #endif
+    }
+
+    private var cardHeight: CGFloat {
+        #if os(tvOS)
+        300
+        #else
+        210
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -402,7 +440,7 @@ struct PosterCard: View {
                         .fill(Color.white.opacity(0.08))
                         .overlay(ProgressView())
                 }
-                .frame(width: 140, height: 210)
+                .frame(width: cardWidth, height: cardHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 if let rating = item.imdbRating, !rating.isEmpty {
@@ -425,7 +463,7 @@ struct PosterCard: View {
             Text(item.name)
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
-                .frame(width: 140, alignment: .leading)
+                .frame(width: cardWidth, alignment: .leading)
                 .foregroundStyle(.white)
 
             if let year = item.releaseInfo, !year.isEmpty {
@@ -451,7 +489,14 @@ struct SearchView: View {
     @State private var isSearching = false
 
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-    private let columns = [GridItem(.adaptive(minimum: 120), spacing: 14)]
+
+    private var columns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 200), spacing: 24)]
+        #else
+        [GridItem(.adaptive(minimum: 120), spacing: 14)]
+        #endif
+    }
 
     private var filteredResults: [MediaItem] {
         MediaFilterHelper.apply(
@@ -486,14 +531,18 @@ struct SearchView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
-                    LazyVGrid(columns: columns, spacing: 16) {
+                    LazyVGrid(columns: columns, spacing: 24) {
                         ForEach(filteredResults) { item in
                             NavigationLink {
                                 MediaDetailView(item: item, cinemeta: cinemeta)
                             } label: {
                                 PosterCard(item: item)
                             }
+                            #if os(tvOS)
+                            .buttonStyle(.card)
+                            #else
                             .buttonStyle(.plain)
+                            #endif
                         }
                     }
                     .padding()
@@ -506,8 +555,8 @@ struct SearchView: View {
         .onSubmit(of: .search) {
             runSearch()
         }
-        .onChange(of: query) { _ in
-            if query.isEmpty { results = [] }
+        .onChange(of: query) { _, newValue in
+            if newValue.isEmpty { results = [] }
         }
     }
 
@@ -526,7 +575,14 @@ struct MyListView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
 
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-    private let columns = [GridItem(.adaptive(minimum: 120), spacing: 14)]
+
+    private var columns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.adaptive(minimum: 200), spacing: 24)]
+        #else
+        [GridItem(.adaptive(minimum: 120), spacing: 14)]
+        #endif
+    }
 
     var body: some View {
         ScrollView {
@@ -546,14 +602,18 @@ struct MyListView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 320)
             } else {
-                LazyVGrid(columns: columns, spacing: 16) {
+                LazyVGrid(columns: columns, spacing: 24) {
                     ForEach(hubStore.myList) { item in
                         NavigationLink {
                             MediaDetailView(item: item, cinemeta: cinemeta)
                         } label: {
                             PosterCard(item: item)
                         }
+                        #if os(tvOS)
+                        .buttonStyle(.card)
+                        #else
                         .buttonStyle(.plain)
+                        #endif
                     }
                 }
                 .padding()
