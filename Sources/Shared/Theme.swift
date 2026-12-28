@@ -91,3 +91,18 @@ struct MHCardRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
+
+extension View {
+    @ViewBuilder
+    func mhDisableNativeFocusEffect() -> some View {
+        #if os(tvOS)
+        if #available(tvOS 17.0, *) {
+            self.focusEffectDisabled(true)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
