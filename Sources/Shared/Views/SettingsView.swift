@@ -22,7 +22,6 @@ struct SettingsView: View {
                     .padding(.bottom, 6)
                 #endif
 
-                // Profielkaart bovenaan
                 NavigationLink {
                     SwitchProfileView()
                 } label: {
@@ -59,7 +58,6 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 #endif
 
-                // WATCHING
                 MHSectionHeader(title: "Watching")
 
                 NavigationLink {
@@ -139,7 +137,6 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 #endif
 
-                // PLAYBACK
                 MHSectionHeader(title: "Playback")
 
                 NavigationLink {
@@ -160,7 +157,6 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 #endif
 
-                // SOURCES AND ACCOUNTS
                 MHSectionHeader(title: "Sources and accounts")
 
                 NavigationLink {
@@ -198,7 +194,7 @@ struct SettingsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Settings")
         #endif
@@ -304,7 +300,7 @@ struct ExternalPlayerView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Videospeler")
         #endif
@@ -545,7 +541,7 @@ struct PreferencesView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Preferences")
         #endif
@@ -625,7 +621,7 @@ struct DesignView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Design")
         #endif
@@ -731,7 +727,7 @@ struct HomeRowsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Home rows")
         #endif
@@ -885,7 +881,7 @@ struct SubtitlesSettingsView: View {
             .padding(tvOSPadding)
             .padding(.bottom, 32)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Subtitles")
         .navigationBarTitleDisplayMode(.inline)
@@ -1093,7 +1089,7 @@ struct DownloadsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Downloads")
         #endif
@@ -1180,7 +1176,7 @@ struct ProfileProtectionView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Profile protection")
         #endif
@@ -1269,7 +1265,7 @@ struct LinkDevicesView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Link devices")
         #endif
@@ -1459,7 +1455,7 @@ struct SwitchProfileView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Switch profile")
         #endif
@@ -1509,7 +1505,6 @@ struct ConnectedAccountsView: View {
 
                 MHSectionHeader(title: "Trackers per profiel")
 
-                // Trakt kaart
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Trakt")
@@ -1545,7 +1540,6 @@ struct ConnectedAccountsView: View {
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
-                // Simkl kaart
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Simkl")
@@ -1583,7 +1577,7 @@ struct ConnectedAccountsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0A0F14").ignoresSafeArea())
+        .background(Color(hex: "#0B1017").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Connected accounts")
         #endif
