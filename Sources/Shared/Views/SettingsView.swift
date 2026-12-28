@@ -834,7 +834,6 @@ struct UnusedStreamingSourcesView: View {
     // Ingebouwde add-ons
     @AppStorage("addonTorrentio") private var addonTorrentio: Bool = true
     @AppStorage("addonComet") private var addonComet: Bool = true
-    @AppStorage("addonMediaFusion") private var addonMediaFusion: Bool = false
     @AppStorage("addonEasynews") private var addonEasynews: Bool = false
     @AppStorage("addonTorrentsDB") private var addonTorrentsDB: Bool = false
     @AppStorage("addonPeerflix") private var addonPeerflix: Bool = false
@@ -891,8 +890,6 @@ struct UnusedStreamingSourcesView: View {
                     Toggle("Torrentio", isOn: $addonTorrentio).tint(theme.accent)
                     Divider().overlay(Color.white.opacity(0.08))
                     Toggle("Comet", isOn: $addonComet).tint(theme.accent)
-                    Divider().overlay(Color.white.opacity(0.08))
-                    Toggle("MediaFusion", isOn: $addonMediaFusion).tint(theme.accent)
                     Divider().overlay(Color.white.opacity(0.08))
                     Toggle("Easynews", isOn: $addonEasynews).tint(theme.accent)
                     Divider().overlay(Color.white.opacity(0.08))
