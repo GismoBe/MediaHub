@@ -80,7 +80,8 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 
                 NavigationLink {
-                    DownloadsView()
+            struct
+                    ()
                 } label: {
                     MHCardRow(icon: "arrow.down.circle", title: "Downloads", value: "Offline", theme: theme)
                 }
@@ -151,6 +152,77 @@ struct SettingsView: View {
 struct ExternalPlayerView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
+
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+    private let columns = [GridItem(.adaptive(minimum: 120), spacing: 10)]
+
+    private var externalPlayers: [VideoPlayerType] {
+        VideoPlayerType.allCases.filter { $0 != .aetherEngine }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                MHSectionHeader(title: "Intern (In-app)")
+
+                let isInternalSelected = defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
+                Button {
+                    defaultPlayerRaw = VideoPlayerType.aetherEngine.rawValue
+                } label: {
+                    HStack {
+                        Image(systemName: "play.circle.fill")
+                        Text(VideoPlayerType.aetherEngine.rawValue)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        if isInternalSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                        }
+                    }
+                    .padding(14)
+                    .background(isInternalSelected ? theme.accent : theme.cardBackground)
+                    .foregroundStyle(isInternalSelected ? Color.black : Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+
+                MHSectionHeader(title: "Extern (Andere app)")
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(externalPlayers, id: \.rawValue) { player in
+                        let isSelected = defaultPlayerRaw == player.rawValue
+                        Button {
+                            defaultPlayerRaw = player.rawValue
+                        } label: {
+                            Text(player.rawValue)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .padding(.horizontal, 12)
+                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .foregroundStyle(isSelected ? Color.black : Color.white)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(isSelected ? Color.clear : Color.white.opacity(0.1), lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Text("AetherEngine speelt direct binnen MediaHub. Externe spelers zoals Infuse, VLC en Outplayer openen de stream in hun eigen app.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Videospeler")
+    }
+}
 
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
