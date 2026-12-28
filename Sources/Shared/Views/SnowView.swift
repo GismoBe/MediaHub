@@ -22,3 +22,26 @@ struct SnowView: View {
         .allowsHitTesting(false)
     }
 }
+
+/// Gedeelde achtergrond: blauw verloop met sneeuw.
+struct MHBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1B2B57"), Color(hex: "#0D1630")],
+                           startPoint: .top, endPoint: .bottom)
+            SnowView()
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Voor schermen onder de menubalk: op Apple TV tekent de balk de achtergrond al.
+struct MHTabBackground: View {
+    var body: some View {
+        #if os(tvOS)
+        Color.clear
+        #else
+        MHBackground()
+        #endif
+    }
+}

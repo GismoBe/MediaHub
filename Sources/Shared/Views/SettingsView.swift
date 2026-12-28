@@ -54,13 +54,13 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHTabBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     #if os(tvOS)
                     Text("SETTINGS")
-                        .font(.title2.weight(.heavy))
+                        .font(.system(size: 52, weight: .heavy))
                         .tracking(1.0)
                         .foregroundStyle(.white)
                         .padding(.bottom, 4)
@@ -357,7 +357,7 @@ struct ExternalPlayerView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -482,7 +482,7 @@ struct PreferencesView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -614,7 +614,7 @@ struct DesignView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -710,7 +710,7 @@ struct HomeRowsView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -819,7 +819,7 @@ struct SubtitlesSettingsView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -1054,7 +1054,7 @@ struct DownloadsView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1132,7 +1132,7 @@ struct ProfileProtectionView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1218,7 +1218,7 @@ struct LinkDevicesView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1322,7 +1322,7 @@ struct SwitchProfileView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1515,7 +1515,7 @@ struct ConnectedAccountsView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

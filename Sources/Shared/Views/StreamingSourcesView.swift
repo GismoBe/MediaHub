@@ -190,7 +190,7 @@ struct StreamingSourcesView: View {
             }
             .padding()
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(MHBackground())
         .navigationTitle("Streaming sources")
         .sheet(item: $activeEditor) { editor in
             SourceEditorSheet(editor: editor, theme: theme)
@@ -252,7 +252,7 @@ struct SourceEditorSheet: View {
                 }
                 .padding()
             }
-            .background(theme.background.ignoresSafeArea())
+            .background(MHBackground())
             .navigationTitle(editor.title)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

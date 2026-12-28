@@ -25,6 +25,74 @@ struct ContentView: View {
                     }
                 }
             } else {
+                mainMenu
+                .onAppear {
+                    if autoSelectDefault,
+                       !defaultProfileId.isEmpty,
+                       hubStore.profiles.contains(where: { $0.id == defaultProfileId }) {
+                        hubStore.activeProfileId = defaultProfileId
+                    }
+                }
+            }
+        }
+        .tint(theme.accent)
+        .environmentObject(sourcesStore)
+        .environmentObject(hubStore)
+        .preferredColorScheme(.dark)
+        .task {
+            await cinemeta.loadCatalogs()
+        }
+    }
+
+    #if os(tvOS)
+    @State private var tab = 0
+
+    private var mainMenu: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    MHBundleImage(name: "mh_logo_header")
+                        .scaledToFit()
+                        .frame(width: 260, height: 60, alignment: .leading)
+                        .padding(.trailing, 30)
+                    menuButton(0, "Home", "house")
+                    menuButton(1, "Search", "magnifyingglass")
+                    menuButton(2, "Discover", "safari")
+                    menuButton(3, "My List", "bookmark")
+                    menuButton(4, "Settings", "gearshape")
+                    Spacer()
+                }
+                .padding(.horizontal, 40)
+                .padding(.vertical, 16)
+                .focusSection()
+
+                Group {
+                    switch tab {
+                    case 1: SearchView(cinemeta: cinemeta)
+                    case 2: BrowseView(cinemeta: cinemeta)
+                    case 3: MyListView(cinemeta: cinemeta)
+                    case 4: SettingsView()
+                    default: DiscoverView(cinemeta: cinemeta)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .focusSection()
+            }
+            .background(MHBackground())
+            .onExitCommand(perform: tab == 0 ? nil : { tab = 0 })
+        }
+    }
+
+    private func menuButton(_ index: Int, _ title: String, _ icon: String) -> some View {
+        Button {
+            tab = index
+        } label: {
+            MHMenuLabel(title: title, icon: icon, isSelected: tab == index)
+        }
+        .buttonStyle(MHFlatButtonStyle())
+    }
+    #else
+    private var mainMenu: some View {
                 TabView {
                     NavigationStack {
                         DiscoverView(cinemeta: cinemeta)
@@ -62,22 +130,28 @@ struct ContentView: View {
                     }
                 }
                 .toolbarBackground(.hidden, for: .tabBar)
-                .onAppear {
-                    if autoSelectDefault,
-                       !defaultProfileId.isEmpty,
-                       hubStore.profiles.contains(where: { $0.id == defaultProfileId }) {
-                        hubStore.activeProfileId = defaultProfileId
-                    }
+    }
+    #endif
+}
+
+struct MHMenuLabel: View {
+    let title: String
+    let icon: String
+    let isSelected: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        Label(title, systemImage: icon)
+            .font(.system(size: 26, weight: .semibold))
+            .foregroundStyle(isFocused ? Color.black : .white.opacity(isSelected ? 1 : 0.7))
+            .padding(.horizontal, 24)
+            .padding(.vertical, 13)
+            .background(isFocused ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(alignment: .bottom) {
+                if isSelected && !isFocused {
+                    Capsule().fill(.white).frame(height: 4).padding(.horizontal, 24)
                 }
             }
-        }
-        .tint(theme.accent)
-        .environmentObject(sourcesStore)
-        .environmentObject(hubStore)
-        .preferredColorScheme(.dark)
-        .task {
-            await cinemeta.loadCatalogs()
-        }
     }
 }
 
@@ -183,17 +257,10 @@ struct DiscoverView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [Color(hex: "#132244"), bgColor], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-            SnowView()
+            MHTabBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
-                    MHBundleImage(name: "mh_logo_header")
-                        .scaledToFit()
-                        .frame(height: 64)
-                        .padding(.horizontal, 40)
-
                     if cinemeta.isLoading {
                         ProgressView("Laden...")
                             .tint(theme.accent)
@@ -219,7 +286,7 @@ struct DiscoverView: View {
                         #else
                         if !heroItems.isEmpty {
                             let safeIndex = min(heroIndex, heroItems.count - 1)
-                            HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 420)
+                            HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 540)
                                 .id(heroItems[safeIndex].id)
                                 .transition(.opacity)
                                 .onReceive(bannerTimer) { _ in
@@ -342,13 +409,7 @@ struct HeroBannerView: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .clipped()
-            .overlay(
-                LinearGradient(
-                    colors: [.clear, bgColor.opacity(0.65), bgColor],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
+            .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.name)
@@ -466,11 +527,11 @@ struct MHPillLabel: View {
             .font(.subheadline.bold())
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
-            .background(isPrimary ? accent : Color.white.opacity(isFocused ? 0.24 : 0.14))
-            .foregroundStyle(isPrimary ? .black : .white)
-            .clipShape(Capsule())
+            .background(isFocused ? Color.white : (isPrimary ? accent : Color.white.opacity(0.16)))
+            .foregroundStyle(isFocused || isPrimary ? .black : .white)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
-                Capsule()
+                RoundedRectangle(cornerRadius: 12)
                     .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2.5)
             )
             .scaleEffect(isFocused ? 1.05 : 1.0)
@@ -485,26 +546,34 @@ struct PosterRow: View {
     @ObservedObject var cinemeta: CinemetaService
     var badges: [String: String] = [:]
 
+    private var rowTitleSize: CGFloat {
+        #if os(tvOS)
+        36
+        #else
+        20
+        #endif
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(title)
-                    .font(.title3.weight(.heavy))
-                    .tracking(0.8)
+                    .font(.system(size: rowTitleSize, weight: .heavy))
+                    .tracking(0.5)
                     .foregroundStyle(.white)
 
                 if let subtitle = subtitle {
                     Text(subtitle)
-                        .font(.subheadline)
+                        .font(.system(size: rowTitleSize * 0.65, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }
             .padding(.horizontal, 40)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 40) {
+                LazyHStack(alignment: .top, spacing: 36) {
                     ForEach(items) { item in
-                        MHPosterLink(item: item, cinemeta: cinemeta, badge: badges[item.id])
+                        MHPosterLink(item: item, cinemeta: cinemeta, badge: badges[item.id], expands: true)
                     }
                 }
                 .padding(.horizontal, 40)
@@ -519,13 +588,14 @@ struct MHPosterLink: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
     var badge: String? = nil
+    var expands: Bool = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
         NavigationLink {
             MediaDetailView(item: item, cinemeta: cinemeta)
         } label: {
-            PosterCard(item: item, isFocused: isFocused, badge: badge)
+            PosterCard(item: item, isFocused: isFocused, badge: badge, expands: expands)
         }
         .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
@@ -537,8 +607,27 @@ struct PosterCard: View {
     let item: MediaItem
     var isFocused: Bool = false
     var badge: String? = nil
+    var expands: Bool = false
+
+    private var isWide: Bool {
+        #if os(tvOS)
+        expands && isFocused && item.background != nil
+        #else
+        false
+        #endif
+    }
+
+    private var imageURL: URL? {
+        let poster = (item.poster ?? "").replacingOccurrences(of: "/poster/medium/", with: "/poster/large/")
+        return URL(string: isWide ? (item.background ?? poster) : poster)
+    }
 
     private var cardWidth: CGFloat {
+        if isWide { return 764 }
+        return posterWidth
+    }
+
+    private var posterWidth: CGFloat {
         #if os(tvOS)
         290
         #else
@@ -556,7 +645,7 @@ struct PosterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AsyncImage(url: URL(string: (item.poster ?? "").replacingOccurrences(of: "/poster/medium/", with: "/poster/large/"))) { image in
+            AsyncImage(url: imageURL) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 RoundedRectangle(cornerRadius: 14)
@@ -589,7 +678,7 @@ struct PosterCard: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.callout.weight(.semibold))
                     .lineLimit(1)
                     .frame(width: cardWidth, alignment: .leading)
                     .foregroundStyle(.white)
@@ -619,8 +708,8 @@ struct PosterCard: View {
                 }
             }
         }
-        .scaleEffect(isFocused ? 1.06 : 1.0)
-        .animation(.easeOut(duration: 0.16), value: isFocused)
+        .scaleEffect(isFocused && !expands ? 1.06 : 1.0)
+        .animation(.easeInOut(duration: 0.3), value: isFocused)
     }
 }
 
@@ -744,7 +833,7 @@ struct BrowseView: View {
             }
             .padding(40)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(MHTabBackground())
     }
 }
 
@@ -766,7 +855,7 @@ struct MyListView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHTabBackground()
 
             ScrollView {
                 if hubStore.myList.isEmpty {

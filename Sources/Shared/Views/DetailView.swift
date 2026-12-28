@@ -35,7 +35,7 @@ struct MediaDetailView: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        460
+        700
         #else
         300
         #endif
@@ -72,9 +72,17 @@ struct MediaDetailView: View {
         return nil
     }
 
+    private var titleSize: CGFloat {
+        #if os(tvOS)
+        64
+        #else
+        30
+        #endif
+    }
+
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
+            MHBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
@@ -87,17 +95,11 @@ struct MediaDetailView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: heroHeight)
                         .clipped()
-                        .overlay(
-                            LinearGradient(
-                                colors: [.clear, bgColor.opacity(0.65), bgColor],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(current.name)
-                                .font(.largeTitle.bold())
+                            Text(current.name.uppercased())
+                                .font(.system(size: titleSize, weight: .heavy))
                                 .foregroundStyle(.white)
                                 .lineLimit(2)
 
