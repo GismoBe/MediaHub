@@ -427,7 +427,7 @@ struct PosterRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
                     ForEach(items) { item in
-                        AuroraPosterLink(item: item, cinemeta: cinemeta)
+                        MHPosterLink(item: item, cinemeta: cinemeta)
                     }
                 }
                 .padding(.horizontal, 40)
@@ -437,7 +437,7 @@ struct PosterRow: View {
     }
 }
 
-struct AuroraPosterLink: View {
+struct MHPosterLink: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
     @FocusState private var isFocused: Bool
@@ -586,7 +586,7 @@ struct SearchView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 32) {
                         ForEach(filteredResults) { item in
-                            AuroraPosterLink(item: item, cinemeta: cinemeta)
+                            MHPosterLink(item: item, cinemeta: cinemeta)
                         }
                     }
                     .padding(40)
@@ -649,7 +649,7 @@ struct MyListView: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 32) {
                     ForEach(hubStore.myList) { item in
-                        AuroraPosterLink(item: item, cinemeta: cinemeta)
+                        MHPosterLink(item: item, cinemeta: cinemeta)
                     }
                 }
                 .padding(40)
