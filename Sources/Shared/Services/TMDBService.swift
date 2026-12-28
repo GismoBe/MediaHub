@@ -11,8 +11,9 @@ struct TMDBCastMember: Identifiable, Hashable {
 enum TMDBService {
     /// Zet je eigen TMDB v3 API-key hier neer (of sla hem op in UserDefaults onder "mh_tmdbApiKey").
     static var apiKey: String {
-        UserDefaults.standard.string(forKey: "mh_tmdbApiKey")?
+        let saved = UserDefaults.standard.string(forKey: "mh_tmdbApiKey")?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return saved.isEmpty ? "b917ded78406cd200e0ddfb67c80daa6" : saved
     }
 
     static func fetchCast(imdbId: String, type: String) async -> [TMDBCastMember] {
