@@ -153,7 +153,7 @@ struct DiscoverView: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        520
+        480
         #else
         360
         #endif
@@ -177,21 +177,31 @@ struct DiscoverView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 28) {
                 if cinemeta.isLoading {
                     ProgressView("Laden...")
                         .frame(maxWidth: .infinity, minHeight: 300)
                 } else {
                     if !heroItems.isEmpty {
+                        #if os(tvOS)
+                        let safeIndex = min(heroIndex, heroItems.count - 1)
+                        HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: heroHeight)
+                            .id(heroItems[safeIndex].id)
+                            .transition(.opacity)
+                            .onReceive(bannerTimer) { _ in
+                                guard rotateHomeBanner, heroItems.count > 1 else { return }
+                                withAnimation(.easeInOut(duration: 0.45)) {
+                                    heroIndex = (heroIndex + 1) % heroItems.count
+                                }
+                            }
+                        #else
                         TabView(selection: $heroIndex) {
                             ForEach(Array(heroItems.enumerated()), id: \.element.id) { idx, item in
                                 HeroBannerView(item: item, cinemeta: cinemeta, theme: theme, height: heroHeight)
                                     .tag(idx)
                             }
                         }
-                        #if !os(tvOS)
                         .tabViewStyle(.page(indexDisplayMode: .automatic))
-                        #endif
                         .frame(height: heroHeight)
                         .onReceive(bannerTimer) { _ in
                             guard rotateHomeBanner, heroItems.count > 1 else { return }
@@ -199,6 +209,7 @@ struct DiscoverView: View {
                                 heroIndex = (heroIndex + 1) % heroItems.count
                             }
                         }
+                        #endif
                     }
 
                     if !hubStore.continueWatching.isEmpty {
@@ -217,9 +228,9 @@ struct DiscoverView: View {
                     }
                 }
             }
-            .padding(.bottom, 36)
+            .padding(.bottom, 40)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("MediaHub")
         .navigationBarTitleDisplayMode(.inline)
@@ -256,124 +267,125 @@ struct HeroBannerView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottomLeading) {
-                AsyncImage(url: URL(string: item.background ?? item.poster ?? "")) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    theme.cardBackground
-                }
-                .frame(width: geo.size.width, height: height)
-                .clipped()
-                .overlay(
-                    LinearGradient(
-                        colors: [.clear, theme.background.opacity(0.65), theme.background],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+        ZStack(alignment: .bottomLeading) {
+            AsyncImage(url: URL(string: item.background ?? item.poster ?? "")) { image in
+                image
+                    .resizable()
+                    .scaledToFill()
+            } placeholder: {
+                Color(hex: "#111820")
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipped()
+            .overlay(
+                LinearGradient(
+                    colors: [.clear, Color(hex: "#0A0F14").opacity(0.6), Color(hex: "#0A0F14")],
+                    startPoint: .top,
+                    endPoint: .bottom
                 )
+            )
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(item.name)
-                        .font(.title.bold())
-                        .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(item.name)
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+
+                HStack(spacing: 12) {
+                    if let rating = item.imdbRating, !rating.isEmpty {
+                        Label(rating, systemImage: "star.fill")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.yellow)
+                    }
+                    if let year = item.releaseInfo, !year.isEmpty {
+                        Text(year)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    Text(item.type.uppercased())
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.white.opacity(0.2))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+
+                if let desc = item.description, !desc.isEmpty {
+                    Text(desc)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.82))
                         .lineLimit(2)
+                        .frame(maxWidth: 760, alignment: .leading)
+                }
 
-                    HStack(spacing: 10) {
-                        if let rating = item.imdbRating, !rating.isEmpty {
-                            Label(rating, systemImage: "star.fill")
-                                .font(.caption.bold())
-                                .foregroundStyle(.yellow)
-                        }
-                        if let year = item.releaseInfo, !year.isEmpty {
-                            Text(year)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                        Text(item.type.uppercased())
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.white.opacity(0.2))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                HStack(spacing: 16) {
+                    NavigationLink {
+                        MediaDetailView(item: item, cinemeta: cinemeta)
+                    } label: {
+                        Label("Details", systemImage: "play.fill")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 12)
+                            .background(theme.accent)
+                            .foregroundStyle(.black)
+                            .clipShape(Capsule())
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.accent)
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
 
-                    if let desc = item.description, !desc.isEmpty {
-                        Text(desc)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(2)
+                    Button {
+                        hubStore.toggleMyList(item)
+                    } label: {
+                        Label(
+                            hubStore.isInMyList(item) ? "In My List" : "My List",
+                            systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .background(Color.white.opacity(0.16))
+                        .foregroundStyle(.white)
+                        .clipShape(Capsule())
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
 
-                    HStack(spacing: 12) {
-                        NavigationLink {
-                            MediaDetailView(item: item, cinemeta: cinemeta)
+                    if playTrailers, let tURL = trailerURL {
+                        Button {
+                            openURL(tURL)
                         } label: {
-                            Label("Details", systemImage: "play.fill")
-                                .font(.subheadline.bold())
+                            Label("Trailer", systemImage: "film")
+                                .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
-                                .background(theme.accent)
-                                .foregroundStyle(.black)
+                                .padding(.vertical, 12)
+                                .background(Color.white.opacity(0.16))
+                                .foregroundStyle(.white)
                                 .clipShape(Capsule())
                         }
                         #if os(tvOS)
-                        .buttonStyle(.card)
+                        .buttonStyle(.bordered)
                         #else
                         .buttonStyle(.plain)
                         #endif
-
-                        Button {
-                            hubStore.toggleMyList(item)
-                        } label: {
-                            Label(
-                                hubStore.isInMyList(item) ? "In My List" : "My List",
-                                systemImage: hubStore.isInMyList(item) ? "checkmark" : "plus"
-                            )
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(Color.white.opacity(0.18))
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
-                        }
-                        #if os(tvOS)
-                        .buttonStyle(.card)
-                        #else
-                        .buttonStyle(.plain)
-                        #endif
-
-                        if playTrailers, let tURL = trailerURL {
-                            Button {
-                                openURL(tURL)
-                            } label: {
-                                Label("Trailer", systemImage: "film")
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .background(Color.white.opacity(0.18))
-                                    .foregroundStyle(.white)
-                                    .clipShape(Capsule())
-                            }
-                            #if os(tvOS)
-                            .buttonStyle(.card)
-                            #else
-                            .buttonStyle(.plain)
-                            #endif
-                        }
                     }
-                    .padding(.top, 4)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
-                .frame(width: geo.size.width, alignment: .leading)
+                .padding(.top, 6)
             }
-            .frame(width: geo.size.width, height: height)
-            .clipped()
+            .padding(.horizontal, 36)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity)
         .frame(height: height)
+        .clipped()
     }
 }
 
@@ -387,10 +399,10 @@ struct PosterRow: View {
             Text(title)
                 .font(.title3.bold())
                 .foregroundStyle(.white)
-                .padding(.horizontal)
+                .padding(.horizontal, 36)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
+                HStack(spacing: 22) {
                     ForEach(items) { item in
                         NavigationLink {
                             MediaDetailView(item: item, cinemeta: cinemeta)
@@ -404,8 +416,8 @@ struct PosterRow: View {
                         #endif
                     }
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 16)
             }
         }
     }
@@ -416,7 +428,7 @@ struct PosterCard: View {
 
     private var cardWidth: CGFloat {
         #if os(tvOS)
-        200
+        190
         #else
         140
         #endif
@@ -424,14 +436,14 @@ struct PosterCard: View {
 
     private var cardHeight: CGFloat {
         #if os(tvOS)
-        300
+        285
         #else
         210
         #endif
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topTrailing) {
                 AsyncImage(url: URL(string: item.poster ?? "")) { image in
                     image.resizable().scaledToFill()
@@ -446,17 +458,17 @@ struct PosterCard: View {
                 if let rating = item.imdbRating, !rating.isEmpty {
                     HStack(spacing: 3) {
                         Image(systemName: "star.fill")
-                            .font(.system(size: 9))
+                            .font(.system(size: 10))
                             .foregroundStyle(.yellow)
                         Text(rating)
                             .font(.caption2.bold())
                             .foregroundStyle(.white)
                     }
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(.black.opacity(0.75))
                     .clipShape(Capsule())
-                    .padding(6)
+                    .padding(8)
                 }
             }
 
@@ -492,7 +504,7 @@ struct SearchView: View {
 
     private var columns: [GridItem] {
         #if os(tvOS)
-        [GridItem(.adaptive(minimum: 200), spacing: 24)]
+        [GridItem(.adaptive(minimum: 190), spacing: 28)]
         #else
         [GridItem(.adaptive(minimum: 120), spacing: 14)]
         #endif
@@ -531,7 +543,7 @@ struct SearchView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
-                    LazyVGrid(columns: columns, spacing: 24) {
+                    LazyVGrid(columns: columns, spacing: 28) {
                         ForEach(filteredResults) { item in
                             NavigationLink {
                                 MediaDetailView(item: item, cinemeta: cinemeta)
@@ -545,11 +557,11 @@ struct SearchView: View {
                             #endif
                         }
                     }
-                    .padding()
+                    .padding(36)
                 }
             }
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
         .navigationTitle("Search")
         .searchable(text: $query, prompt: "Films of series zoeken...")
         .onSubmit(of: .search) {
@@ -578,7 +590,7 @@ struct MyListView: View {
 
     private var columns: [GridItem] {
         #if os(tvOS)
-        [GridItem(.adaptive(minimum: 200), spacing: 24)]
+        [GridItem(.adaptive(minimum: 190), spacing: 28)]
         #else
         [GridItem(.adaptive(minimum: 120), spacing: 14)]
         #endif
@@ -602,7 +614,7 @@ struct MyListView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 320)
             } else {
-                LazyVGrid(columns: columns, spacing: 24) {
+                LazyVGrid(columns: columns, spacing: 28) {
                     ForEach(hubStore.myList) { item in
                         NavigationLink {
                             MediaDetailView(item: item, cinemeta: cinemeta)
@@ -616,10 +628,10 @@ struct MyListView: View {
                         #endif
                     }
                 }
-                .padding()
+                .padding(36)
             }
         }
-        .background(theme.background.ignoresSafeArea())
+        .background(Color(hex: "#0A0F14").ignoresSafeArea())
         .navigationTitle("My List")
     }
 }
