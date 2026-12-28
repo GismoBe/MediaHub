@@ -21,7 +21,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var cardBackground: Color {
         switch self {
-        case .mediaHub: return Color(red: 20/255, green: 26/255, blue: 38/255)  // #141A26
+        case .mediaHub: return Color.white.opacity(0.10)
         case .midnight: return Color(red: 18/255, green: 18/255, blue: 24/255)
         case .ocean:    return Color(red: 14/255, green: 32/255, blue: 50/255)
         case .sunset:   return Color(red: 34/255, green: 20/255, blue: 30/255)
@@ -59,35 +59,36 @@ struct MHCardRow: View {
     var value: String? = nil
     var showChevron: Bool = true
     let theme: AppTheme
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(isFocused ? Color.black : .white)
                 .frame(width: 24)
 
             Text(title)
                 .font(.body.weight(.medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(isFocused ? Color.black : .white)
 
             Spacer()
 
             if let value = value {
                 Text(value)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isFocused ? Color.black.opacity(0.6) : .white.opacity(0.6))
             }
 
             if showChevron {
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isFocused ? Color.black.opacity(0.6) : .white.opacity(0.6))
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .background(theme.cardBackground)
+        .background(isFocused ? Color.white : theme.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
@@ -120,7 +121,7 @@ private struct MHFlatButtonBody: View {
 
     var body: some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.04 : 1))
+            .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.02 : 1))
             .brightness(isFocused ? 0.08 : 0)
             .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 18, y: 10)
             .animation(.easeOut(duration: 0.16), value: isFocused)
