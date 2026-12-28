@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("preferredQuality") private var preferredQuality: String = "Best available"
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
+    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
@@ -21,11 +22,10 @@ struct SettingsView: View {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(Color(hex: hubStore.activeProfile.avatarColorHex).opacity(0.25))
+                                .fill(Color(hex: hubStore.activeProfile.avatarColorHex))
                                 .frame(width: 52, height: 52)
-                            Text(String(hubStore.activeProfile.name.prefix(1)).uppercased())
-                                .font(.title2.bold())
-                                .foregroundStyle(Color(hex: hubStore.activeProfile.avatarColorHex))
+                            Text(ProfileAvatarStore.emoji(for: hubStore.activeProfile.id, fallbackName: hubStore.activeProfile.name))
+                                .font(.title2)
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
@@ -80,9 +80,23 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 
                 NavigationLink {
+                    DownloadsView()
+                } label: {
+                    MHCardRow(icon: "arrow.down.circle", title: "Downloads", value: "Offline", theme: theme)
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
                     SwitchProfileView()
                 } label: {
                     MHCardRow(icon: "person.2", title: "Switch profile", value: hubStore.activeProfile.name, theme: theme)
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
+                    ProfileProtectionView()
+                } label: {
+                    MHCardRow(icon: "lock.shield", title: "Profile protection", value: profilePinEnabled ? "Aan" : "Uit", theme: theme)
                 }
                 .buttonStyle(.plain)
 
@@ -110,6 +124,13 @@ struct SettingsView: View {
                     ConnectedAccountsView()
                 } label: {
                     MHCardRow(icon: "link", title: "Connected accounts", value: "Trakt / Simkl", theme: theme)
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
+                    LinkDevicesView()
+                } label: {
+                    MHCardRow(icon: "rectangle.connected.to.line.below", title: "Link devices", value: "Sync", theme: theme)
                 }
                 .buttonStyle(.plain)
             }
@@ -160,7 +181,7 @@ struct ExternalPlayerView: View {
                     }
                 }
 
-                Text("Opent streams in Infuse, VLC, Outplayer of de Native speler in plaats van de ingebouwde speler. De externe app speelt de video af, waardoor voortgang en ondertiteling door die app zelf worden bijgehouden. Als de gekozen app niet geïnstalleerd is, krijg je een melding.")
+                Text("Opent streams in Infuse, VLC, Outplayer of de Native speler in plaats van de ingebouwde speler. De externe app speelt de video af, waardoor voortgang en ondertiteling door die app zelf worden bijgehouden.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
@@ -181,6 +202,9 @@ struct PreferencesView: View {
     @AppStorage("showWelcomeScreen") private var showWelcomeScreen: Bool = true
     @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
     @AppStorage("softwareVideoDecoding") private var softwareVideoDecoding: Bool = false
+    @AppStorage("nightModeAudio") private var nightModeAudio: Bool = false
+    @AppStorage("shareUsageReports") private var shareUsageReports: Bool = false
+    @AppStorage("kidsModeDefault") private var kidsModeDefault: Bool = false
     @AppStorage("hideAnime") private var hideAnime: Bool = false
     @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
     @AppStorage("hideTalkNewsReality") private var hideTalkNewsReality: Bool = false
@@ -224,10 +248,12 @@ struct PreferencesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // WHAT TO SHOW
                 MHSectionHeader(title: "What to show")
 
                 VStack(spacing: 14) {
+                    Toggle("Kids profile", isOn: $kidsModeDefault)
+                        .tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
                     Toggle("Hide anime", isOn: $hideAnime)
                         .tint(theme.accent)
                     Divider().overlay(Color.white.opacity(0.08))
@@ -247,7 +273,6 @@ struct PreferencesView: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
 
-                // MINIMUM RATING
                 MHSectionHeader(title: "Minimum rating")
 
                 HStack(spacing: 8) {
@@ -269,7 +294,6 @@ struct PreferencesView: View {
                     Spacer()
                 }
 
-                // HIDE LANGUAGES
                 MHSectionHeader(title: "Hide languages")
 
                 LazyVGrid(columns: chipColumns, spacing: 8) {
@@ -290,7 +314,6 @@ struct PreferencesView: View {
                     }
                 }
 
-                // PLAYBACK
                 MHSectionHeader(title: "Playback")
 
                 HStack(spacing: 8) {
@@ -342,6 +365,18 @@ struct PreferencesView: View {
 
                     Divider().overlay(Color.white.opacity(0.08))
 
+                    Toggle(isOn: $nightModeAudio) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Night mode")
+                            Text("Verzacht luide effecten en maakt stemmen duidelijker bij laag volume.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
                     Toggle(isOn: $alwaysUseVLC) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Always use the VLC player")
@@ -363,6 +398,11 @@ struct PreferencesView: View {
                         }
                     }
                     .tint(theme.accent)
+
+                    Divider().overlay(Color.white.opacity(0.08))
+
+                    Toggle("Share usage reports", isOn: $shareUsageReports)
+                        .tint(theme.accent)
 
                     Divider().overlay(Color.white.opacity(0.08))
 
@@ -441,18 +481,56 @@ struct HomeRowsView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
+    private func moveUp(_ index: Int) {
+        guard index > 0 else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            hubStore.homeRows.swapAt(index, index - 1)
+        }
+    }
+
+    private func moveDown(_ index: Int) {
+        guard index < hubStore.homeRows.count - 1 else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            hubStore.homeRows.swapAt(index, index + 1)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                MHSectionHeader(title: "Startscherm rijen")
+                MHSectionHeader(title: "Startscherm rijen & volgorde")
 
-                ForEach($hubStore.homeRows) { $row in
-                    Toggle(row.title, isOn: $row.isEnabled)
-                        .tint(theme.accent)
-                        .foregroundStyle(.white)
-                        .padding(16)
-                        .background(theme.cardBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                ForEach(hubStore.homeRows.indices, id: \.self) { index in
+                    HStack(spacing: 12) {
+                        VStack(spacing: 6) {
+                            Button {
+                                moveUp(index)
+                            } label: {
+                                Image(systemName: "arrow.up")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(index == 0 ? .secondary.opacity(0.4) : theme.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(index == 0)
+
+                            Button {
+                                moveDown(index)
+                            } label: {
+                                Image(systemName: "arrow.down")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(index == hubStore.homeRows.count - 1 ? .secondary.opacity(0.4) : theme.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(index == hubStore.homeRows.count - 1)
+                        }
+
+                        Toggle(hubStore.homeRows[index].title, isOn: $hubStore.homeRows[index].isEnabled)
+                            .tint(theme.accent)
+                            .foregroundStyle(.white)
+                    }
+                    .padding(16)
+                    .background(theme.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
 
                 Button {
@@ -536,6 +614,166 @@ struct SubtitlesSettingsView: View {
     }
 }
 
+struct DownloadsView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 48))
+                .foregroundStyle(theme.accent.opacity(0.8))
+            Text("Nog geen downloads")
+                .font(.headline)
+                .foregroundStyle(.white)
+            Text("Films en afleveringen die je offline opslaat verschijnen hier.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Downloads")
+    }
+}
+
+struct ProfileProtectionView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
+    @AppStorage("profilePinCode") private var profilePinCode: String = ""
+    @State private var pinInput: String = ""
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                MHSectionHeader(title: "Pincode-beveiliging")
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Toggle("Bescherm profielen met pincode", isOn: $profilePinEnabled)
+                        .tint(theme.accent)
+                        .foregroundStyle(.white)
+
+                    if profilePinEnabled {
+                        Divider().overlay(Color.white.opacity(0.08))
+
+                        Text("Stel een 4-cijferige pincode in")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        SecureField("Bijv. 1234", text: $pinInput)
+                            .keyboardType(.numberPad)
+                            .padding(10)
+                            .background(Color.white.opacity(0.06))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .foregroundStyle(.white)
+
+                        Button {
+                            let cleaned = String(pinInput.filter { $0.isNumber }.prefix(4))
+                            if cleaned.count == 4 {
+                                profilePinCode = cleaned
+                                pinInput = ""
+                            }
+                        } label: {
+                            Text(profilePinCode.isEmpty ? "Pincode opslaan" : "Pincode wijzigen")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.black)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(theme.accent)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+
+                        if !profilePinCode.isEmpty {
+                            Text("Status: pincode ingesteld")
+                                .font(.caption)
+                                .foregroundStyle(theme.accent)
+                        }
+                    }
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Profile protection")
+    }
+}
+
+struct LinkDevicesView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @State private var syncCode: String = ""
+    @State private var generatedCode: String = String(Int.random(in: 100000...999999))
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                MHSectionHeader(title: "Send from this device")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Gebruik deze code op je iPad of Apple TV om profielen, instellingen en My List over te zetten.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Text(generatedCode)
+                        .font(.system(size: 32, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    Button("Nieuwe code maken") {
+                        generatedCode = String(Int.random(in: 100000...999999))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.accent)
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                MHSectionHeader(title: "Get from another device")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("Voer 6-cijferige code in", text: $syncCode)
+                        .keyboardType(.numberPad)
+                        .padding(10)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(.white)
+
+                    Button {
+                        syncCode = ""
+                    } label: {
+                        Text("Koppel apparaat")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(theme.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Link devices")
+    }
+}
+
 struct SwitchProfileView: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
@@ -559,12 +797,11 @@ struct SwitchProfileView: View {
                         } label: {
                             HStack(spacing: 14) {
                                 Circle()
-                                    .fill(Color(hex: profile.avatarColorHex).opacity(0.25))
+                                    .fill(Color(hex: profile.avatarColorHex))
                                     .frame(width: 44, height: 44)
                                     .overlay(
-                                        Text(String(profile.name.prefix(1)).uppercased())
-                                            .font(.headline)
-                                            .foregroundStyle(Color(hex: profile.avatarColorHex))
+                                        Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
+                                            .font(.title3)
                                     )
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(profile.name)
@@ -599,7 +836,6 @@ struct SwitchProfileView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
 
-                // Nieuw profiel toevoegen
                 if showAddProfile {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Nieuw profiel")
