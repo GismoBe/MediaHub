@@ -280,9 +280,6 @@ struct PreferencesView: View {
     @AppStorage("playTrailers") private var playTrailers: Bool = false
     @AppStorage("showWelcomeScreen") private var showWelcomeScreen: Bool = true
     @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
-    @AppStorage("softwareVideoDecoding") private var softwareVideoDecoding: Bool = false
-    @AppStorage("nightModeAudio") private var nightModeAudio: Bool = false
-    @AppStorage("shareUsageReports") private var shareUsageReports: Bool = false
     @AppStorage("kidsModeDefault") private var kidsModeDefault: Bool = false
     @AppStorage("hideAnime") private var hideAnime: Bool = false
     @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
