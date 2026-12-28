@@ -297,7 +297,7 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // Echte Sources-lijst met downloadknop
+                    // Echte Sources-lijst met bestandsgrootte en downloadknop
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(current.type == "series" ? "Sources · S\(selectedSeason)E\(selectedEpisode)" : "Sources")
@@ -348,6 +348,16 @@ struct MediaDetailView: View {
                                                     .background(source.isBest ? theme.accent : Color.white.opacity(0.12))
                                                     .foregroundStyle(source.isBest ? .black : .white.opacity(0.85))
                                                     .clipShape(Capsule())
+
+                                                if let fileSize = source.fileSize, !fileSize.isEmpty {
+                                                    Text(fileSize)
+                                                        .font(.caption2.weight(.semibold))
+                                                        .padding(.horizontal, 8)
+                                                        .padding(.vertical, 3)
+                                                        .background(Color.white.opacity(0.12))
+                                                        .foregroundStyle(.white.opacity(0.9))
+                                                        .clipShape(Capsule())
+                                                }
                                             }
 
                                             Text(source.filename)
