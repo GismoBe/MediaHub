@@ -183,6 +183,60 @@ struct SettingsView: View {
     }
 }
 
+// MARK: - Custom Focus-Safe Toggle Row (geen witte tvOS-balk)
+private struct MHToggleRow: View {
+    let title: String
+    var subtitle: String? = nil
+    @Binding var isOn: Bool
+    let accent: Color
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isOn.toggle()
+            }
+        } label: {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.white)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                }
+
+                Spacer()
+
+                ZStack(alignment: isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(isOn ? accent : Color.white.opacity(0.2))
+                        .frame(width: 56, height: 32)
+                    Circle()
+                        .fill(isOn ? Color.black : Color.white)
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .background(Color.white.opacity(isFocused ? 0.14 : 0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 2.5 : 1)
+            )
+            .scaleEffect(isFocused ? 1.015 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
 private struct MHProfileCardLink: View {
     @ObservedObject var hubStore: MediaHubStore
     let theme: AppTheme
@@ -437,23 +491,12 @@ struct PreferencesView: View {
 
                     MHSectionHeader(title: "What to show")
 
-                    VStack(spacing: 14) {
-                        Toggle("Kids profile", isOn: $kidsModeDefault)
-                            .tint(theme.accent)
-                        Divider().overlay(Color.white.opacity(0.08))
-                        Toggle("Hide anime", isOn: $hideAnime)
-                            .tint(theme.accent)
-                        Divider().overlay(Color.white.opacity(0.08))
-                        Toggle("Hide Indian cinema", isOn: $hideIndianCinema)
-                            .tint(theme.accent)
-                        Divider().overlay(Color.white.opacity(0.08))
-                        Toggle("Hide talk, news and reality TV", isOn: $hideTalkNewsReality)
-                            .tint(theme.accent)
+                    VStack(spacing: 10) {
+                        MHToggleRow(title: "Kids profile", isOn: $kidsModeDefault, accent: theme.accent)
+                        MHToggleRow(title: "Hide anime", isOn: $hideAnime, accent: theme.accent)
+                        MHToggleRow(title: "Hide Indian cinema", isOn: $hideIndianCinema, accent: theme.accent)
+                        MHToggleRow(title: "Hide talk, news and reality TV", isOn: $hideTalkNewsReality, accent: theme.accent)
                     }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
 
                     Text("Verborgen titels blijven weg uit Home en Search. My List blijft onaangetast.")
                         .font(.caption)
@@ -504,62 +547,45 @@ struct PreferencesView: View {
                         Spacer()
                     }
 
-                    VStack(spacing: 14) {
-                        Toggle("Rotate the Home banner", isOn: $rotateHomeBanner)
-                            .tint(theme.accent)
+                    VStack(spacing: 10) {
+                        MHToggleRow(title: "Rotate the Home banner", isOn: $rotateHomeBanner, accent: theme.accent)
 
-                        Divider().overlay(Color.white.opacity(0.08))
+                        MHToggleRow(
+                            title: "Play trailers",
+                            subtitle: "Speelt rustig een trailer achter de Home-banner.",
+                            isOn: $playTrailers,
+                            accent: theme.accent
+                        )
 
-                        Toggle(isOn: $playTrailers) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Play trailers")
-                                Text("Speelt rustig een trailer achter de Home-banner.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .tint(theme.accent)
+                        MHToggleRow(
+                            title: "Welcome screen",
+                            subtitle: "Een korte begroeting met je naam wanneer je een profiel kiest.",
+                            isOn: $showWelcomeScreen,
+                            accent: theme.accent
+                        )
 
-                        Divider().overlay(Color.white.opacity(0.08))
-
-                        Toggle(isOn: $showWelcomeScreen) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Welcome screen")
-                                Text("Een korte begroeting met je naam wanneer je een profiel kiest.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .tint(theme.accent)
-
-                        Divider().overlay(Color.white.opacity(0.08))
-
-                        Toggle(isOn: $alwaysUseVLC) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Always use the VLC player")
-                                Text("Voor streams waarbij de Apple-speler zwart beeld geeft.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .tint(theme.accent)
-
-                        Divider().overlay(Color.white.opacity(0.08))
-
-                        HStack {
-                            Text("Ondertiteling")
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Picker("Ondertiteling", selection: $subtitlesLanguage) {
-                                ForEach(languages, id: \.self) { lang in Text(lang).tag(lang) }
-                            }
-                            .tint(theme.accent)
-                        }
+                        MHToggleRow(
+                            title: "Always use the VLC player",
+                            subtitle: "Voor streams waarbij de Apple-speler zwart beeld geeft.",
+                            isOn: $alwaysUseVLC,
+                            accent: theme.accent
+                        )
                     }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                    MHSectionHeader(title: "Ondertiteling")
+
+                    HStack(spacing: 12) {
+                        ForEach(languages, id: \.self) { lang in
+                            MHChipButton(
+                                title: lang,
+                                isSelected: subtitlesLanguage == lang,
+                                accent: theme.accent
+                            ) {
+                                subtitlesLanguage = lang
+                            }
+                        }
+                        Spacer()
+                    }
                 }
                 .padding(tvOSPadding)
             }
@@ -716,13 +742,12 @@ struct HomeRowsView: View {
                                 .disabled(index == hubStore.homeRows.count - 1)
                             }
 
-                            Toggle(hubStore.homeRows[index].title, isOn: $hubStore.homeRows[index].isEnabled)
-                                .tint(theme.accent)
-                                .foregroundStyle(.white)
+                            MHToggleRow(
+                                title: hubStore.homeRows[index].title,
+                                isOn: $hubStore.homeRows[index].isEnabled,
+                                accent: theme.accent
+                            )
                         }
-                        .padding(16)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
 
                     Button {
@@ -802,15 +827,7 @@ struct SubtitlesSettingsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
-                        Toggle(isOn: $subtitlesEnabled) {
-                            Text("Subtitles")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                        }
-                        .tint(theme.accent)
-                        .padding(16)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        MHToggleRow(title: "Subtitles", isOn: $subtitlesEnabled, accent: theme.accent)
                     }
 
                     if subtitlesEnabled {
@@ -1119,14 +1136,14 @@ struct ProfileProtectionView: View {
 
                     MHSectionHeader(title: "Pincode-beveiliging")
 
-                    VStack(alignment: .leading, spacing: 14) {
-                        Toggle("Bescherm profielen met pincode", isOn: $profilePinEnabled)
-                            .tint(theme.accent)
-                            .foregroundStyle(.white)
+                    MHToggleRow(
+                        title: "Bescherm profielen met pincode",
+                        isOn: $profilePinEnabled,
+                        accent: theme.accent
+                    )
 
-                        if profilePinEnabled {
-                            Divider().overlay(Color.white.opacity(0.08))
-
+                    if profilePinEnabled {
+                        VStack(alignment: .leading, spacing: 14) {
                             Text("Stel een 4-cijferige pincode in")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
@@ -1161,10 +1178,10 @@ struct ProfileProtectionView: View {
                                     .foregroundStyle(theme.accent)
                             }
                         }
+                        .padding(16)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
-                    .padding(16)
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .padding(tvOSPadding)
             }
@@ -1388,9 +1405,7 @@ struct SwitchProfileView: View {
                                 }
                             }
 
-                            Toggle("Kids profiel", isOn: $newIsKids)
-                                .tint(theme.accent)
-                                .foregroundStyle(.white)
+                            MHToggleRow(title: "Kids profiel", isOn: $newIsKids, accent: theme.accent)
 
                             HStack(spacing: 10) {
                                 Button("Annuleer") {
