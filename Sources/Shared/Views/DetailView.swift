@@ -11,7 +11,7 @@ struct MediaDetailView: View {
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
     @AppStorage("useOpenSubtitlesAddon") private var useOpenSubtitlesAddon: Bool = true
-
+    @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
     @State private var detailedItem: MediaItem?
     @State private var tmdbCast: [TMDBCastMember] = []
     @State private var subtitles: [SubtitleTrack] = []
@@ -622,7 +622,7 @@ struct MediaDetailView: View {
         PlayerRouter.play(
             urlString: finalURLString,
             title: title,
-            engine: selectedPlayer,
+            engine: alwaysUseVLC ? .vlc : selectedPlayer,
             openURL: openURL,
             onOpenInternal: { url in
                 activeStreamURL = url
