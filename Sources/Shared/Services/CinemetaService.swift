@@ -3,6 +3,7 @@ import Foundation
 struct CinemetaEpisode: Identifiable, Codable, Hashable {
     let id: String
     let title: String?
+    let name: String?
     let season: Int?
     let episode: Int?
     let released: String?
@@ -10,14 +11,18 @@ struct CinemetaEpisode: Identifiable, Codable, Hashable {
     let thumbnail: String?
 
     var displayTitle: String {
-        if let t = title, !t.isEmpty { return t }
+        if let t = title ?? name, !t.isEmpty { return t }
         if let ep = episode { return "Aflevering \(ep)" }
         return "Aflevering"
     }
 
     var formattedDate: String? {
         guard let raw = released, !raw.isEmpty else { return nil }
-        return String(raw.prefix(10))
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: String(raw.prefix(10))) else { return nil }
+        return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "nl_BE")))
     }
 }
 
