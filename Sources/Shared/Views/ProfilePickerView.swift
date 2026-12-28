@@ -8,16 +8,16 @@ enum ProfileAvatarStore {
         "😎", "🤠", "🤖", "👻", "🔥", "🎮"
     ]
 
-    static func emoji(for profileId: UUID, fallbackName: String) -> String {
-        let key = "profileEmoji_\(profileId.uuidString)"
+    static func emoji(for profileId: String, fallbackName: String) -> String {
+        let key = "profileEmoji_\(profileId)"
         if let saved = UserDefaults.standard.string(forKey: key), !saved.isEmpty {
             return saved
         }
         return String(fallbackName.prefix(1)).uppercased()
     }
 
-    static func setEmoji(_ emoji: String, for profileId: UUID) {
-        let key = "profileEmoji_\(profileId.uuidString)"
+    static func setEmoji(_ emoji: String, for profileId: String) {
+        let key = "profileEmoji_\(profileId)"
         UserDefaults.standard.set(emoji, forKey: key)
     }
 }
@@ -32,7 +32,7 @@ struct ProfilePickerView: View {
 
     @State private var isEditing = false
     @State private var showAddSheet = false
-    @State private var editingProfileID: UUID?
+    @State private var editingProfileID: String?
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
@@ -49,7 +49,6 @@ struct ProfilePickerView: View {
             VStack(spacing: 28) {
                 Spacer()
 
-                // App-logo / titel
                 Text("MediaHub")
                     .font(.system(size: 38, weight: .bold))
                     .foregroundStyle(.white)
@@ -58,7 +57,6 @@ struct ProfilePickerView: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.95))
 
-                // Profielen + Add knop
                 LazyVGrid(columns: gridColumns, spacing: 24) {
                     ForEach(hubStore.profiles) { profile in
                         Button {
@@ -89,7 +87,7 @@ struct ProfilePickerView: View {
                                                     .foregroundStyle(.white)
                                             )
                                             .offset(x: 4, y: -4)
-                                    } else if defaultProfileId == profile.id.uuidString && autoSelectDefault {
+                                    } else if defaultProfileId == profile.id && autoSelectDefault {
                                         Circle()
                                             .fill(theme.accent)
                                             .frame(width: 24, height: 24)
@@ -111,7 +109,6 @@ struct ProfilePickerView: View {
                         .buttonStyle(.plain)
                     }
 
-                    // Gestippelde "+ Add"-knop
                     Button {
                         showAddSheet = true
                     } label: {
@@ -135,7 +132,6 @@ struct ProfilePickerView: View {
                 }
                 .padding(.horizontal, 28)
 
-                // Knop: Edit profiles / Done
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         isEditing.toggle()
@@ -154,7 +150,6 @@ struct ProfilePickerView: View {
 
                 Spacer()
 
-                // Automatisch standaard profiel kiezen
                 Toggle(isOn: $autoSelectDefault) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Automatisch standaard profiel")
@@ -175,7 +170,7 @@ struct ProfilePickerView: View {
                 .environmentObject(hubStore)
         }
         .sheet(item: Binding(
-            get: { editingProfileID.map { IdentifiableUUID(id: $0) } },
+            get: { editingProfileID.map { IdentifiableProfileID(id: $0) } },
             set: { editingProfileID = $0?.id }
         )) { wrapper in
             EditProfileEmojiSheet(
@@ -189,11 +184,10 @@ struct ProfilePickerView: View {
     }
 }
 
-private struct IdentifiableUUID: Identifiable {
-    let id: UUID
+private struct IdentifiableProfileID: Identifiable {
+    let id: String
 }
 
-// MARK: - Profiel toevoegen met emoji & kleur
 private struct AddProfileSheet: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @Environment(\.dismiss) var dismiss
@@ -210,7 +204,6 @@ private struct AddProfileSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    // Voorbeeld-avatar
                     Circle()
                         .fill(Color(hex: selectedColorHex))
                         .frame(width: 96, height: 96)
@@ -223,7 +216,6 @@ private struct AddProfileSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .foregroundStyle(.white)
 
-                    // Emoji-keuze
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Kies een icoontje")
                             .font(.subheadline.weight(.semibold))
@@ -248,7 +240,6 @@ private struct AddProfileSheet: View {
                         }
                     }
 
-                    // Kleurkeuze
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Achtergrondkleur")
                             .font(.subheadline.weight(.semibold))
@@ -296,11 +287,10 @@ private struct AddProfileSheet: View {
     }
 }
 
-// MARK: - Bestaand profiel aanpassen (icoontje + standaard instellen)
 private struct EditProfileEmojiSheet: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @Environment(\.dismiss) var dismiss
-    let profileId: UUID
+    let profileId: String
     let theme: AppTheme
     @Binding var defaultProfileId: String
     @Binding var autoSelectDefault: Bool
@@ -321,7 +311,6 @@ private struct EditProfileEmojiSheet: View {
                             .font(.title3.bold())
                             .foregroundStyle(.white)
 
-                        // Emoji-kiezer
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
                             ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
                                 Button {
@@ -341,18 +330,17 @@ private struct EditProfileEmojiSheet: View {
                             }
                         }
 
-                        // Standaard profiel toggle
                         Button {
-                            defaultProfileId = profileId.uuidString
+                            defaultProfileId = profileId
                             autoSelectDefault = true
                         } label: {
                             HStack {
-                                Image(systemName: defaultProfileId == profileId.uuidString ? "checkmark.circle.fill" : "circle")
-                                Text(defaultProfileId == profileId.uuidString ? "Dit is je standaard profiel" : "Instellen als standaard profiel")
+                                Image(systemName: defaultProfileId == profileId ? "checkmark.circle.fill" : "circle")
+                                Text(defaultProfileId == profileId ? "Dit is je standaard profiel" : "Instellen als standaard profiel")
                                 Spacer()
                             }
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(defaultProfileId == profileId.uuidString ? theme.accent : .white)
+                            .foregroundStyle(defaultProfileId == profileId ? theme.accent : .white)
                             .padding(14)
                             .background(Color.white.opacity(0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
