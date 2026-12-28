@@ -83,7 +83,8 @@ class StreamingSourcesStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "mh_builtInAddons"),
            let decoded = try? JSONDecoder().decode([StremioAddonItem].self, from: data),
            !decoded.isEmpty {
-            builtInAddons = decoded
+            // Verwijder oude opgeslagen MediaFusion-vermelding automatisch
+            builtInAddons = decoded.filter { $0.id != "mediafusion" }
         }
         if let data = UserDefaults.standard.data(forKey: "mh_customAddons"),
            let decoded = try? JSONDecoder().decode([StremioAddonItem].self, from: data) {
@@ -119,14 +120,6 @@ extension StremioAddonItem {
             name: "Comet",
             description: "Fast search that only lists sources already cached on your debrid account.",
             manifestURL: "https://comet.elfhosted.com/manifest.json",
-            isEnabled: true,
-            isBuiltIn: true
-        ),
-        StremioAddonItem(
-            id: "mediafusion",
-            name: "MediaFusion",
-            description: "A wide catalogue, including regional and sports sources, checked against your debrid account.",
-            manifestURL: "https://mediafusion.elfhosted.com/manifest.json",
             isEnabled: true,
             isBuiltIn: true
         ),
