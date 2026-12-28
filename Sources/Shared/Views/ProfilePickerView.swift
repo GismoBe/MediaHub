@@ -34,6 +34,7 @@ struct ProfilePickerView: View {
     @State private var isEditing = false
     @State private var showAddSheet = false
     @State private var editingProfileID: String?
+    @FocusState private var focusedProfileID: String?
 
     // Welcome back tussenscherm
     @State private var welcomeName: String?
@@ -46,18 +47,14 @@ struct ProfilePickerView: View {
 
     private var avatarSize: CGFloat {
         #if os(tvOS)
-        120
+        130
         #else
         96
         #endif
     }
 
     private var gridColumns: [GridItem] {
-        #if os(tvOS)
-        [GridItem(.adaptive(minimum: 150), spacing: 36)]
-        #else
         [GridItem(.adaptive(minimum: 100), spacing: 24)]
-        #endif
     }
 
     var body: some View {
@@ -65,7 +62,6 @@ struct ProfilePickerView: View {
             Color(hex: "#0A0F14").ignoresSafeArea()
 
             if let name = welcomeName {
-                // Welcome back animatie
                 VStack(spacing: 20) {
                     Circle()
                         .fill(Color(hex: welcomeColorHex))
@@ -79,111 +75,31 @@ struct ProfilePickerView: View {
                 }
                 .transition(.scale.combined(with: .opacity))
             } else {
-                VStack(spacing: 28) {
+                VStack(spacing: 32) {
                     Spacer()
 
-                    Text("MediaHub")
-                        .font(.system(size: 38, weight: .bold))
-                        .foregroundStyle(.white)
+                    VStack(spacing: 8) {
+                        Text("MediaHub")
+                            .font(.system(size: 40, weight: .bold))
+                            .foregroundStyle(.white)
 
-                    Text(isEditing ? "Edit profiles" : "Who's watching?")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.95))
+                        Text(isEditing ? "Edit profiles" : "Who's watching?")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
 
-                    LazyVGrid(columns: gridColumns, spacing: 28) {
-                        ForEach(hubStore.profiles) { profile in
-                            Button {
-                                if isEditing {
-                                    editingProfileID = profile.id
-                                } else if showWelcomeScreen {
-                                    welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
-                                    welcomeColorHex = profile.avatarColorHex
-                                    withAnimation(.easeOut(duration: 0.25)) {
-                                        welcomeName = profile.name
-                                    }
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                        hubStore.activeProfileId = profile.id
-                                        onProfileSelected()
-                                    }
-                                } else {
-                                    hubStore.activeProfileId = profile.id
-                                    onProfileSelected()
-                                }
-                            } label: {
-                                VStack(spacing: 12) {
-                                    ZStack(alignment: .topTrailing) {
-                                        Circle()
-                                            .fill(Color(hex: profile.avatarColorHex))
-                                            .frame(width: avatarSize, height: avatarSize)
-                                            .overlay(
-                                                Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
-                                                    .font(.system(size: avatarSize * 0.48))
-                                            )
-
-                                        if isEditing {
-                                            Circle()
-                                                .fill(Color.black.opacity(0.75))
-                                                .frame(width: 30, height: 30)
-                                                .overlay(
-                                                    Image(systemName: "pencil")
-                                                        .font(.caption.bold())
-                                                        .foregroundStyle(.white)
-                                                )
-                                                .offset(x: 4, y: -4)
-                                        } else if defaultProfileId == profile.id && autoSelectDefault {
-                                            Circle()
-                                                .fill(theme.accent)
-                                                .frame(width: 24, height: 24)
-                                                .overlay(
-                                                    Image(systemName: "checkmark")
-                                                        .font(.caption2.bold())
-                                                        .foregroundStyle(.black)
-                                                )
-                                                .offset(x: 2, y: -2)
-                                        }
-                                    }
-
-                                    Text(profile.name)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                }
-                                .padding(8)
-                            }
-                            #if os(tvOS)
-                            .buttonStyle(.card)
-                            #else
-                            .buttonStyle(.plain)
-                            #endif
-                        }
-
-                        Button {
-                            showAddSheet = true
-                        } label: {
-                            VStack(spacing: 12) {
-                                Circle()
-                                    .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-                                    .foregroundStyle(.white.opacity(0.35))
-                                    .frame(width: avatarSize, height: avatarSize)
-                                    .overlay(
-                                        Image(systemName: "plus")
-                                            .font(.system(size: 32, weight: .light))
-                                            .foregroundStyle(.white.opacity(0.7))
-                                    )
-
-                                Text("Add")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.white.opacity(0.8))
-                            }
-                            .padding(8)
-                        }
-                        #if os(tvOS)
-                        .buttonStyle(.card)
-                        #else
-                        .buttonStyle(.plain)
-                        #endif
+                    #if os(tvOS)
+                    HStack(spacing: 48) {
+                        profileButtons
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 12)
+                    #else
+                    LazyVGrid(columns: gridColumns, spacing: 24) {
+                        profileButtons
                     }
                     .padding(.horizontal, 28)
+                    #endif
 
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -195,11 +111,11 @@ struct ProfilePickerView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 28)
                             .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.1))
+                            .background(Color.white.opacity(0.12))
                             .clipShape(Capsule())
                     }
                     #if os(tvOS)
-                    .buttonStyle(.card)
+                    .buttonStyle(.bordered)
                     #else
                     .buttonStyle(.plain)
                     #endif
@@ -218,6 +134,7 @@ struct ProfilePickerView: View {
                         }
                     }
                     .tint(theme.accent)
+                    .frame(maxWidth: 620)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 28)
                 }
@@ -239,6 +156,104 @@ struct ProfilePickerView: View {
             )
             .environmentObject(hubStore)
         }
+    }
+
+    @ViewBuilder
+    private var profileButtons: some View {
+        ForEach(hubStore.profiles) { profile in
+            let isFocused = (focusedProfileID == profile.id)
+            Button {
+                if isEditing {
+                    editingProfileID = profile.id
+                } else if showWelcomeScreen {
+                    welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
+                    welcomeColorHex = profile.avatarColorHex
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        welcomeName = profile.name
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        hubStore.activeProfileId = profile.id
+                        onProfileSelected()
+                    }
+                } else {
+                    hubStore.activeProfileId = profile.id
+                    onProfileSelected()
+                }
+            } label: {
+                VStack(spacing: 14) {
+                    ZStack(alignment: .topTrailing) {
+                        Circle()
+                            .fill(Color(hex: profile.avatarColorHex))
+                            .frame(width: avatarSize, height: avatarSize)
+                            .overlay(
+                                Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
+                                    .font(.system(size: avatarSize * 0.46))
+                            )
+                            .overlay(
+                                Circle()
+                                    .stroke(isFocused ? Color.white : Color.clear, lineWidth: 5)
+                            )
+                            .shadow(color: isFocused ? Color.white.opacity(0.4) : .clear, radius: 14)
+
+                        if isEditing {
+                            Circle()
+                                .fill(Color.black.opacity(0.75))
+                                .frame(width: 32, height: 32)
+                                .overlay(
+                                    Image(systemName: "pencil")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.white)
+                                )
+                                .offset(x: 4, y: -4)
+                        } else if defaultProfileId == profile.id && autoSelectDefault {
+                            Circle()
+                                .fill(theme.accent)
+                                .frame(width: 26, height: 26)
+                                .overlay(
+                                    Image(systemName: "checkmark")
+                                        .font(.caption2.bold())
+                                        .foregroundStyle(.black)
+                                )
+                                .offset(x: 2, y: -2)
+                        }
+                    }
+
+                    Text(profile.name)
+                        .font(.headline.weight(isFocused ? .bold : .medium))
+                        .foregroundStyle(isFocused ? .white : .white.opacity(0.8))
+                        .lineLimit(1)
+                }
+                .scaleEffect(isFocused ? 1.12 : 1.0)
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+            }
+            .buttonStyle(.plain)
+            .focused($focusedProfileID, equals: profile.id)
+        }
+
+        let addFocused = (focusedProfileID == "__add__")
+        Button {
+            showAddSheet = true
+        } label: {
+            VStack(spacing: 14) {
+                Circle()
+                    .stroke(style: StrokeStyle(lineWidth: addFocused ? 3 : 2, dash: [6, 6]))
+                    .foregroundStyle(addFocused ? .white : .white.opacity(0.4))
+                    .frame(width: avatarSize, height: avatarSize)
+                    .overlay(
+                        Image(systemName: "plus")
+                            .font(.system(size: 36, weight: .light))
+                            .foregroundStyle(addFocused ? .white : .white.opacity(0.75))
+                    )
+
+                Text("Add")
+                    .font(.headline.weight(addFocused ? .bold : .medium))
+                    .foregroundStyle(addFocused ? .white : .white.opacity(0.8))
+            }
+            .scaleEffect(addFocused ? 1.12 : 1.0)
+            .animation(.easeOut(duration: 0.16), value: addFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($focusedProfileID, equals: "__add__")
     }
 }
 
@@ -294,7 +309,7 @@ private struct AddProfileSheet: View {
                                         )
                                 }
                                 #if os(tvOS)
-                                .buttonStyle(.card)
+                                .buttonStyle(.bordered)
                                 #else
                                 .buttonStyle(.plain)
                                 #endif
@@ -318,11 +333,7 @@ private struct AddProfileSheet: View {
                                             Circle().stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
                                         )
                                 }
-                                #if os(tvOS)
-                                .buttonStyle(.card)
-                                #else
                                 .buttonStyle(.plain)
-                                #endif
                             }
                         }
                     }
@@ -397,7 +408,7 @@ private struct EditProfileEmojiSheet: View {
                                         )
                                 }
                                 #if os(tvOS)
-                                .buttonStyle(.card)
+                                .buttonStyle(.bordered)
                                 #else
                                 .buttonStyle(.plain)
                                 #endif
@@ -420,7 +431,7 @@ private struct EditProfileEmojiSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
                         #if os(tvOS)
-                        .buttonStyle(.card)
+                        .buttonStyle(.bordered)
                         #else
                         .buttonStyle(.plain)
                         #endif
@@ -438,7 +449,7 @@ private struct EditProfileEmojiSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
                             #if os(tvOS)
-                            .buttonStyle(.card)
+                            .buttonStyle(.bordered)
                             #else
                             .buttonStyle(.plain)
                             #endif
