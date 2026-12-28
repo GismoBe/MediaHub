@@ -80,8 +80,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 
                 NavigationLink {
-            struct
-                    ()
+                    DownloadsView()
                 } label: {
                     MHCardRow(icon: "arrow.down.circle", title: "Downloads", value: "Offline", theme: theme)
                 }
@@ -105,18 +104,18 @@ struct SettingsView: View {
                 MHSectionHeader(title: "Playback")
 
                 NavigationLink {
-    ExternalPlayerView()
-} label: {
-    MHCardRow(
-        icon: "play.rectangle.on.rectangle",
-        title: "Videospeler",
-        value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
-            ? "Intern · AetherEngine"
-            : "Extern · \(defaultPlayerRaw)",
-        theme: theme
-    )
-}
-.buttonStyle(.plain)
+                    ExternalPlayerView()
+                } label: {
+                    MHCardRow(
+                        icon: "play.rectangle.on.rectangle",
+                        title: "Videospeler",
+                        value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
+                            ? "Intern · AetherEngine"
+                            : "Extern · \(defaultPlayerRaw)",
+                        theme: theme
+                    )
+                }
+                .buttonStyle(.plain)
 
                 // SOURCES AND ACCOUNTS
                 MHSectionHeader(title: "Sources and accounts")
@@ -221,54 +220,6 @@ struct ExternalPlayerView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Videospeler")
-    }
-}
-
-    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-
-    private let columns = [
-        GridItem(.adaptive(minimum: 110), spacing: 10)
-    ]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                MHSectionHeader(title: "Play in another app")
-
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(Array(VideoPlayerType.allCases), id: \.rawValue) { player in
-                        let isSelected = defaultPlayerRaw == player.rawValue
-                        Button {
-                            defaultPlayerRaw = player.rawValue
-                        } label: {
-                            Text(player.rawValue)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .padding(.horizontal, 12)
-                                .background(isSelected ? theme.accent : theme.cardBackground)
-                                .foregroundStyle(isSelected ? Color.black : Color.white)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(isSelected ? Color.clear : Color.white.opacity(0.1), lineWidth: 1)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                Text("Opent streams in Infuse, VLC, Outplayer of de Native speler in plaats van de ingebouwde speler. De externe app speelt de video af, waardoor voortgang en ondertiteling door die app zelf worden bijgehouden.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-            }
-            .padding()
-        }
-        .background(theme.background.ignoresSafeArea())
-        .navigationTitle("Externe speler")
     }
 }
 
@@ -441,18 +392,6 @@ struct PreferencesView: View {
 
                     Divider().overlay(Color.white.opacity(0.08))
 
-                    Toggle(isOn: $nightModeAudio) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Night mode")
-                            Text("Verzacht luide effecten en maakt stemmen duidelijker bij laag volume.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(theme.accent)
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
                     Toggle(isOn: $alwaysUseVLC) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Always use the VLC player")
@@ -462,23 +401,6 @@ struct PreferencesView: View {
                         }
                     }
                     .tint(theme.accent)
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    Toggle(isOn: $softwareVideoDecoding) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Software video decoding")
-                            Text("Gebruikt de processor voor beeld als het geluid wel speelt maar het beeld zwart blijft.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(theme.accent)
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    Toggle("Share usage reports", isOn: $shareUsageReports)
-                        .tint(theme.accent)
 
                     Divider().overlay(Color.white.opacity(0.08))
 
@@ -518,7 +440,6 @@ struct DesignView: View {
                         appThemeRaw = item.rawValue
                     } label: {
                         HStack(spacing: 14) {
-                            // Mini preview-kaartje zoals in Auroa
                             ZStack(alignment: .bottomLeading) {
                                 RoundedRectangle(cornerRadius: 8)
                                     .fill(item.background)
@@ -756,30 +677,6 @@ struct DownloadsView: View {
                 .padding()
             }
         }
-        .background(theme.background.ignoresSafeArea())
-        .navigationTitle("Downloads")
-    }
-}
-    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            Image(systemName: "arrow.down.circle")
-                .font(.system(size: 48))
-                .foregroundStyle(theme.accent.opacity(0.8))
-            Text("Nog geen downloads")
-                .font(.headline)
-                .foregroundStyle(.white)
-            Text("Films en afleveringen die je offline opslaat verschijnen hier.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Downloads")
     }
