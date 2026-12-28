@@ -75,7 +75,6 @@ struct MediaDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                // Full-bleed hero backdrop
                 ZStack(alignment: .bottomLeading) {
                     AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
                         image.resizable().scaledToFill()
@@ -131,7 +130,6 @@ struct MediaDetailView: View {
                                 .frame(maxWidth: 780, alignment: .leading)
                         }
 
-                        // Knoppenbalk: Play | My List | Trailer
                         HStack(spacing: 14) {
                             Button {
                                 if let best = fetchedStreams.first {
@@ -177,6 +175,37 @@ struct MediaDetailView: View {
                             .buttonStyle(.plain)
                             #endif
 
+                            Button {
+                                if current.type == "series" {
+                                    hubStore.toggleEpisodeWatched(
+                                        seriesId: current.id,
+                                        season: selectedSeason,
+                                        episode: selectedEpisode
+                                    )
+                                } else {
+                                    hubStore.markAsWatched(current)
+                                }
+                            } label: {
+                                let isEpWatched = current.type == "series"
+                                    ? hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
+                                    : false
+                                Label(
+                                    isEpWatched ? "Watched" : "Mark as watched",
+                                    systemImage: isEpWatched ? "checkmark.circle.fill" : "checkmark.circle"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                                .background(isEpWatched ? Color.green.opacity(0.25) : Color.white.opacity(0.14))
+                                .foregroundStyle(isEpWatched ? .green : .white)
+                                .clipShape(Capsule())
+                            }
+                            #if os(tvOS)
+                            .buttonStyle(.bordered)
+                            #else
+                            .buttonStyle(.plain)
+                            #endif
+
                             if let tURL = trailerURL {
                                 Button {
                                     openURL(tURL)
@@ -207,7 +236,6 @@ struct MediaDetailView: View {
                 .clipped()
 
                 VStack(alignment: .leading, spacing: 30) {
-                    // Seizoenen & Afleveringen
                     if !availableSeasons.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             let total = max(allRegularEpisodes.count, 1)
@@ -292,7 +320,6 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // STREAMS (Horizontale kaarten in Aurora-stijl)
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 10) {
                             Text(current.type == "series" ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : "STREAMS")
@@ -342,7 +369,6 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // OpenSubtitles-resultaten
                     if useOpenSubtitlesAddon && !subtitles.isEmpty {
                         let visibleSubs = Array(subtitles.prefix(8))
                         VStack(alignment: .leading, spacing: 12) {
@@ -387,7 +413,6 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // CAST
                     if !tmdbCast.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("CAST")
@@ -434,7 +459,6 @@ struct MediaDetailView: View {
                         }
                     }
 
-                    // MORE LIKE THIS
                     if !similarItems.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("MORE LIKE THIS")
