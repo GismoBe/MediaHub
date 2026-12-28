@@ -12,6 +12,8 @@ targets:
     sources:
       - path: Sources/Shared
       - path: Sources/iOS
+      - path: Sources/Shared/Assets.xcassets
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.ios
@@ -31,6 +33,8 @@ targets:
     sources:
       - path: Sources/Shared
       - path: Sources/tvOS
+      - path: Sources/Shared/Assets.xcassets
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gismobe.streamapp.tvos
@@ -40,4 +44,5 @@ targets:
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.9"
