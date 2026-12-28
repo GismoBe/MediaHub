@@ -104,11 +104,18 @@ struct SettingsView: View {
                 MHSectionHeader(title: "Playback")
 
                 NavigationLink {
-                    ExternalPlayerView()
-                } label: {
-                    MHCardRow(icon: "play.rectangle.on.rectangle", title: "Externe speler", value: defaultPlayerRaw, theme: theme)
-                }
-                .buttonStyle(.plain)
+    ExternalPlayerView()
+} label: {
+    MHCardRow(
+        icon: "play.rectangle.on.rectangle",
+        title: "Videospeler",
+        value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
+            ? "Intern · AetherEngine"
+            : "Extern · \(defaultPlayerRaw)",
+        theme: theme
+    )
+}
+.buttonStyle(.plain)
 
                 // SOURCES AND ACCOUNTS
                 MHSectionHeader(title: "Sources and accounts")
