@@ -106,3 +106,23 @@ extension View {
         #endif
     }
 }
+
+/// Eigen knopstijl: geen wit tvOS-vlak achter posters en knoppen.
+struct MHFlatButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MHFlatButtonBody(configuration: configuration)
+    }
+}
+
+private struct MHFlatButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.04 : 1))
+            .brightness(isFocused ? 0.08 : 0)
+            .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 18, y: 10)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+    }
+}
