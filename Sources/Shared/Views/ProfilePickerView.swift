@@ -83,20 +83,19 @@ struct ProfilePickerView: View {
                             Button {
                                 if isEditing {
                                     editingProfileID = profile.id
-                                } else {
-                                    hubStore.activeProfileId = profile.id
-                                    if showWelcomeScreen {
-                                        welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
-                                        welcomeColorHex = profile.avatarColorHex
-                                        withAnimation(.easeOut(duration: 0.25)) {
-                                            welcomeName = profile.name
-                                        }
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                            onProfileSelected()
-                                        }
-                                    } else {
+                                } else if showWelcomeScreen {
+                                    welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
+                                    welcomeColorHex = profile.avatarColorHex
+                                    withAnimation(.easeOut(duration: 0.25)) {
+                                        welcomeName = profile.name
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                                        hubStore.activeProfileId = profile.id
                                         onProfileSelected()
                                     }
+                                } else {
+                                    hubStore.activeProfileId = profile.id
+                                    onProfileSelected()
                                 }
                             } label: {
                                 VStack(spacing: 10) {
