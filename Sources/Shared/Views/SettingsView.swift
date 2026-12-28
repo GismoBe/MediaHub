@@ -442,13 +442,26 @@ struct DesignView: View {
                         appThemeRaw = item.rawValue
                     } label: {
                         HStack(spacing: 14) {
-                            HStack(spacing: -6) {
-                                Circle().fill(item.background).frame(width: 24, height: 24)
-                                    .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
-                                Circle().fill(item.cardBackground).frame(width: 24, height: 24)
-                                    .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
-                                Circle().fill(item.accent).frame(width: 24, height: 24)
+                            // Mini preview-kaartje zoals in Auroa
+                            ZStack(alignment: .bottomLeading) {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(item.background)
+                                    .frame(width: 56, height: 38)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                                    )
+                                HStack(spacing: 4) {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(item.cardBackground)
+                                        .frame(width: 24, height: 14)
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(item.accent)
+                                        .frame(width: 14, height: 14)
+                                }
+                                .padding(6)
                             }
+
                             Text(item.rawValue)
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(.white)
@@ -458,7 +471,7 @@ struct DesignView: View {
                                     .foregroundStyle(currentTheme.accent)
                             }
                         }
-                        .padding(16)
+                        .padding(14)
                         .background(currentTheme.cardBackground)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .overlay(
@@ -774,13 +787,214 @@ struct LinkDevicesView: View {
     }
 }
 
+struct StreamingSourcesView: View {
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+
+    // Debrid API keys
+    @AppStorage("realDebridApiKey") private var realDebridKey: String = ""
+    @AppStorage("torBoxApiKey") private var torBoxKey: String = ""
+    @AppStorage("allDebridApiKey") private var allDebridKey: String = ""
+    @AppStorage("premiumizeApiKey") private var premiumizeKey: String = ""
+    @AppStorage("easynewsCredentials") private var easynewsKey: String = ""
+
+    // Eigen media servers
+    @AppStorage("plexServerUrl") private var plexUrl: String = ""
+    @AppStorage("jellyfinServerUrl") private var jellyfinUrl: String = ""
+    @AppStorage("webDavUrl") private var webDavUrl: String = ""
+
+    // Ingebouwde add-ons
+    @AppStorage("addonTorrentio") private var addonTorrentio: Bool = true
+    @AppStorage("addonComet") private var addonComet: Bool = true
+    @AppStorage("addonMediaFusion") private var addonMediaFusion: Bool = false
+    @AppStorage("addonEasynews") private var addonEasynews: Bool = false
+    @AppStorage("addonTorrentsDB") private var addonTorrentsDB: Bool = false
+    @AppStorage("addonPeerflix") private var addonPeerflix: Bool = false
+
+    // Eigen Stremio add-ons (komma-gescheiden URL's)
+    @AppStorage("customStremioAddons") private var customAddonsRaw: String = ""
+    @State private var newAddonUrl: String = ""
+
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    private var customAddons: [String] {
+        customAddonsRaw.split(separator: "\n").map { String($0) }.filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                // Debrid-accounts
+                MHSectionHeader(title: "Debrid accounts")
+
+                VStack(spacing: 12) {
+                    DebridKeyRow(title: "Real-Debrid", key: $realDebridKey, theme: theme)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    DebridKeyRow(title: "TorBox", key: $torBoxKey, theme: theme)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    DebridKeyRow(title: "AllDebrid", key: $allDebridKey, theme: theme)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    DebridKeyRow(title: "Premiumize", key: $premiumizeKey, theme: theme)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    DebridKeyRow(title: "Easynews", key: $easynewsKey, theme: theme)
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                // Media servers
+                MHSectionHeader(title: "Your media servers")
+
+                VStack(spacing: 12) {
+                    ServerFieldRow(title: "Plex", placeholder: "http://192.168.1.x:32400", text: $plexUrl)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    ServerFieldRow(title: "Jellyfin / Emby", placeholder: "http://192.168.1.x:8096", text: $jellyfinUrl)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    ServerFieldRow(title: "WebDAV folder", placeholder: "https://server/webdav", text: $webDavUrl)
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                // Built-in add-ons
+                MHSectionHeader(title: "Built-in add-ons")
+
+                VStack(spacing: 14) {
+                    Toggle("Torrentio", isOn: $addonTorrentio).tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("Comet", isOn: $addonComet).tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("MediaFusion", isOn: $addonMediaFusion).tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("Easynews", isOn: $addonEasynews).tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("TorrentsDB", isOn: $addonTorrentsDB).tint(theme.accent)
+                    Divider().overlay(Color.white.opacity(0.08))
+                    Toggle("Peerflix", isOn: $addonPeerflix).tint(theme.accent)
+                }
+                .foregroundStyle(.white)
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                // Eigen Stremio add-ons
+                MHSectionHeader(title: "Your add-ons")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        TextField("Plak Stremio manifest.json URL", text: $newAddonUrl)
+                            .padding(10)
+                            .background(Color.white.opacity(0.06))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .foregroundStyle(.white)
+
+                        Button {
+                            let trimmed = newAddonUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !trimmed.isEmpty else { return }
+                            var list = customAddons
+                            list.append(trimmed)
+                            customAddonsRaw = list.joined(separator: "\n")
+                            newAddonUrl = ""
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.body.bold())
+                                .foregroundStyle(.black)
+                                .frame(width: 40, height: 40)
+                                .background(theme.accent)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    ForEach(customAddons, id: \.self) { addon in
+                        HStack {
+                            Text(addon)
+                                .font(.caption)
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Spacer()
+                            Button(role: .destructive) {
+                                let filtered = customAddons.filter { $0 != addon }
+                                customAddonsRaw = filtered.joined(separator: "\n")
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                                    .foregroundStyle(.red.opacity(0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+                .padding(16)
+                .background(theme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .padding()
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Streaming sources")
+    }
+}
+
+private struct DebridKeyRow: View {
+    let title: String
+    @Binding var key: String
+    let theme: AppTheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text(key.isEmpty ? "Niet ingesteld" : "Actief")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(key.isEmpty ? .secondary : theme.accent)
+            }
+            SecureField("Plak API-key", text: $key)
+                .padding(10)
+                .background(Color.white.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(.white)
+        }
+    }
+}
+
+private struct ServerFieldRow: View {
+    let title: String
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white)
+            TextField(placeholder, text: $text)
+                .padding(10)
+                .background(Color.white.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(.white)
+        }
+    }
+}
+
 struct SwitchProfileView: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
+    @AppStorage("profilePinCode") private var profilePinCode: String = ""
+
     @State private var showAddProfile = false
     @State private var newName = ""
     @State private var newIsKids = false
     @State private var selectedColorHex = "#2DD4BF"
+
+    @State private var pendingProfileId: String?
+    @State private var showPinPrompt = false
+    @State private var pinAttempt = ""
+    @State private var pinError = false
 
     private let colorOptions = ["#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
@@ -793,7 +1007,14 @@ struct SwitchProfileView: View {
                 ForEach(hubStore.profiles) { profile in
                     HStack(spacing: 14) {
                         Button {
-                            hubStore.activeProfileId = profile.id
+                            if profilePinEnabled && !profilePinCode.isEmpty && hubStore.activeProfileId != profile.id {
+                                pendingProfileId = profile.id
+                                pinAttempt = ""
+                                pinError = false
+                                showPinPrompt = true
+                            } else {
+                                hubStore.activeProfileId = profile.id
+                            }
                         } label: {
                             HStack(spacing: 14) {
                                 Circle()
@@ -916,6 +1137,22 @@ struct SwitchProfileView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Switch profile")
+        .alert("Voer pincode in", isPresented: $showPinPrompt) {
+            SecureField("4 cijfers", text: $pinAttempt)
+            Button("Annuleer", role: .cancel) {
+                pendingProfileId = nil
+            }
+            Button("Bevestig") {
+                if pinAttempt == profilePinCode, let id = pendingProfileId {
+                    hubStore.activeProfileId = id
+                    pendingProfileId = nil
+                } else {
+                    pinError = true
+                }
+            }
+        } message: {
+            Text(pinError ? "Verkeerde pincode. Probeer opnieuw." : "Dit profiel is beveiligd met een pincode.")
+        }
     }
 }
 
@@ -923,34 +1160,74 @@ struct ConnectedAccountsView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("traktToken") private var traktToken: String = ""
     @AppStorage("simklToken") private var simklToken: String = ""
+    @State private var showTraktSheet = false
+    @State private var showSimklSheet = false
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                MHSectionHeader(title: "Trackers")
+            VStack(spacing: 14) {
+                MHSectionHeader(title: "Trackers per profiel")
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Trakt API Token")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                    SecureField("Plak Trakt token", text: $traktToken)
-                        .padding(10)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                // Trakt kaart
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Trakt")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text(traktToken.isEmpty ? "Niet verbonden" : "Verbonden")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(traktToken.isEmpty ? .secondary : theme.accent)
+                    }
+                    Text("Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Button {
+                        showTraktSheet = true
+                    } label: {
+                        Text(traktToken.isEmpty ? "Connect Trakt" : "Manage Trakt")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(traktToken.isEmpty ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(traktToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(16)
                 .background(theme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Simkl API Token")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                    SecureField("Plak Simkl token", text: $simklToken)
-                        .padding(10)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                // Simkl kaart
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Simkl")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text(simklToken.isEmpty ? "Niet verbonden" : "Verbonden")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(simklToken.isEmpty ? .secondary : theme.accent)
+                    }
+                    Text("Houd films, series en anime bij via Simkl.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Button {
+                        showSimklSheet = true
+                    } label: {
+                        Text(simklToken.isEmpty ? "Connect Simkl" : "Manage Simkl")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(simklToken.isEmpty ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(simklToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(16)
                 .background(theme.cardBackground)
@@ -960,5 +1237,13 @@ struct ConnectedAccountsView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Connected accounts")
+        .alert("Trakt API Token", isPresented: $showTraktSheet) {
+            SecureField("Plak Trakt token", text: $traktToken)
+            Button("Klaar") {}
+        }
+        .alert("Simkl API Token", isPresented: $showSimklSheet) {
+            SecureField("Plak Simkl token", text: $simklToken)
+            Button("Klaar") {}
+        }
     }
 }
