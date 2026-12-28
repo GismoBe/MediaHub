@@ -139,7 +139,7 @@ struct AetherEnginePlayerView: View {
                         .background(.ultraThinMaterial)
                         .clipShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .padding(.leading, 16)
                     .padding(.top, 12)
 
