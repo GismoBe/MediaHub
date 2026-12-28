@@ -8,193 +8,129 @@ struct SettingsView: View {
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
     @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
 
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
 
+    private var gridColumns: [GridItem] {
+        #if os(tvOS)
+        [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)]
+        #else
+        [GridItem(.flexible())]
+        #endif
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 28) {
                 #if os(tvOS)
-                Text("Settings")
-                    .font(.largeTitle.bold())
+                Text("SETTINGS")
+                    .font(.title2.weight(.heavy))
+                    .tracking(1.0)
                     .foregroundStyle(.white)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 4)
                 #endif
 
-                NavigationLink {
-                    SwitchProfileView()
-                } label: {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(hex: hubStore.activeProfile.avatarColorHex))
-                                .frame(width: 52, height: 52)
-                            Text(ProfileAvatarStore.emoji(for: hubStore.activeProfile.id, fallbackName: hubStore.activeProfile.name))
-                                .font(.title2)
-                        }
+                // Profielkaart bovenaan
+                AuroraProfileCardLink(hubStore: hubStore, theme: theme)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(hubStore.activeProfile.name)
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                            Text(hubStore.activeProfile.isKids ? "Kids Profile" : "MediaHub · Full Access")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                // WATCHING
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionHeader("WATCHING")
 
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                    LazyVGrid(columns: gridColumns, spacing: 18) {
+                        AuroraSettingsCardLink(
+                            icon: "slider.horizontal.3",
+                            title: "Preferences",
+                            value: preferredQuality,
+                            theme: theme
+                        ) { PreferencesView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "paintpalette",
+                            title: "Design",
+                            value: theme.rawValue,
+                            theme: theme
+                        ) { DesignView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "list.bullet.rectangle",
+                            title: "Home rows",
+                            value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) active",
+                            theme: theme
+                        ) { HomeRowsView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "captions.bubble",
+                            title: "Subtitles",
+                            value: subtitlesLanguage,
+                            theme: theme
+                        ) { SubtitlesSettingsView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "arrow.down.circle",
+                            title: "Downloads",
+                            value: "Offline",
+                            theme: theme
+                        ) { DownloadsView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "person.2",
+                            title: "Switch profile",
+                            value: hubStore.activeProfile.name,
+                            theme: theme
+                        ) { SwitchProfileView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "lock.shield",
+                            title: "Profile protection",
+                            value: profilePinEnabled ? "Aan" : "Uit",
+                            theme: theme
+                        ) { ProfileProtectionView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "play.rectangle.on.rectangle",
+                            title: "Videospeler",
+                            value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
+                                ? "AetherEngine"
+                                : defaultPlayerRaw,
+                            theme: theme
+                        ) { ExternalPlayerView() }
                     }
-                    .padding(16)
-                    .background(theme.cardBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
 
-                MHSectionHeader(title: "Watching")
+                // SOURCES AND ACCOUNTS
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionHeader("SOURCES AND ACCOUNTS")
 
-                NavigationLink {
-                    PreferencesView()
-                } label: {
-                    MHCardRow(icon: "slider.horizontal.3", title: "Preferences", value: preferredQuality, theme: theme)
+                    LazyVGrid(columns: gridColumns, spacing: 18) {
+                        AuroraSettingsCardLink(
+                            icon: "server.rack",
+                            title: "Streaming sources",
+                            value: "Debrid & Addons",
+                            theme: theme
+                        ) { StreamingSourcesView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "link",
+                            title: "Connected accounts",
+                            value: "Trakt / Simkl",
+                            theme: theme
+                        ) { ConnectedAccountsView() }
+
+                        AuroraSettingsCardLink(
+                            icon: "rectangle.connected.to.line.below",
+                            title: "Link devices",
+                            value: "Sync",
+                            theme: theme
+                        ) { LinkDevicesView() }
+                    }
                 }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    DesignView()
-                } label: {
-                    MHCardRow(icon: "paintpalette", title: "Design", value: theme.rawValue, theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    HomeRowsView()
-                } label: {
-                    MHCardRow(icon: "list.bullet.rectangle", title: "Home rows", value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) active", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    SubtitlesSettingsView()
-                } label: {
-                    MHCardRow(icon: "captions.bubble", title: "Subtitles", value: subtitlesLanguage, theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    DownloadsView()
-                } label: {
-                    MHCardRow(icon: "arrow.down.circle", title: "Downloads", value: "Offline", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    SwitchProfileView()
-                } label: {
-                    MHCardRow(icon: "person.2", title: "Switch profile", value: hubStore.activeProfile.name, theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    ProfileProtectionView()
-                } label: {
-                    MHCardRow(icon: "lock.shield", title: "Profile protection", value: profilePinEnabled ? "Aan" : "Uit", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                MHSectionHeader(title: "Playback")
-
-                NavigationLink {
-                    ExternalPlayerView()
-                } label: {
-                    MHCardRow(
-                        icon: "play.rectangle.on.rectangle",
-                        title: "Videospeler",
-                        value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
-                            ? "Intern · AetherEngine"
-                            : "Extern · \(defaultPlayerRaw)",
-                        theme: theme
-                    )
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                MHSectionHeader(title: "Sources and accounts")
-
-                NavigationLink {
-                    StreamingSourcesView()
-                } label: {
-                    MHCardRow(icon: "server.rack", title: "Streaming sources", value: "Debrid & Addons", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    ConnectedAccountsView()
-                } label: {
-                    MHCardRow(icon: "link", title: "Connected accounts", value: "Trakt / Simkl", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
-
-                NavigationLink {
-                    LinkDevicesView()
-                } label: {
-                    MHCardRow(icon: "rectangle.connected.to.line.below", title: "Link devices", value: "Sync", theme: theme)
-                }
-                #if os(tvOS)
-                .buttonStyle(.card)
-                #else
-                .buttonStyle(.plain)
-                #endif
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Settings")
         #endif
@@ -202,10 +138,114 @@ struct SettingsView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.heavy))
+            .tracking(1.0)
+            .foregroundStyle(.white.opacity(0.6))
+    }
+}
+
+private struct AuroraProfileCardLink: View {
+    @ObservedObject var hubStore: MediaHubStore
+    let theme: AppTheme
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationLink {
+            SwitchProfileView()
+        } label: {
+            HStack(spacing: 16) {
+                ZStack {
+                    Circle()
+                        .fill(Color(hex: hubStore.activeProfile.avatarColorHex))
+                        .frame(width: 58, height: 58)
+                    Text(ProfileAvatarStore.emoji(for: hubStore.activeProfile.id, fallbackName: hubStore.activeProfile.name))
+                        .font(.title2)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(hubStore.activeProfile.name)
+                        .font(.headline.bold())
+                        .foregroundStyle(.white)
+                    Text(hubStore.activeProfile.isKids ? "Kids Profile" : "MediaHub · Full Access")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isFocused ? .white : .white.opacity(0.4))
+            }
+            .padding(18)
+            .background(Color.white.opacity(isFocused ? 0.14 : 0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
+            )
+            .scaleEffect(isFocused ? 1.02 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
+private struct AuroraSettingsCardLink<Destination: View>: View {
+    let icon: String
+    let title: String
+    let value: String
+    let theme: AppTheme
+    @ViewBuilder let destination: () -> Destination
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.8))
+                    .frame(width: 34)
+
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Spacer()
+
+                Text(value)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isFocused ? .white : .white.opacity(0.35))
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 20)
+            .background(Color.white.opacity(isFocused ? 0.14 : 0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
+            )
+            .scaleEffect(isFocused ? 1.03 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
     }
 }
 
@@ -213,6 +253,7 @@ struct ExternalPlayerView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
 
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     private var columns: [GridItem] {
@@ -252,7 +293,7 @@ struct ExternalPlayerView: View {
                         }
                     }
                     .padding(16)
-                    .background(isInternalSelected ? theme.accent : theme.cardBackground)
+                    .background(isInternalSelected ? theme.accent : Color.white.opacity(0.06))
                     .foregroundStyle(isInternalSelected ? Color.black : Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
@@ -277,7 +318,7 @@ struct ExternalPlayerView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .padding(.horizontal, 16)
-                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .background(isSelected ? theme.accent : Color.white.opacity(0.06))
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
                                 .overlay(
@@ -300,7 +341,7 @@ struct ExternalPlayerView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Videospeler")
         #endif
@@ -308,7 +349,7 @@ struct ExternalPlayerView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -330,6 +371,7 @@ struct PreferencesView: View {
     @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
     @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
 
+    private let bgColor = Color(hex: "#0B1017")
     private let qualities = ["Best available", "1080p", "720p"]
     private let languages = ["Off", "Nederlands", "English", "Français"]
     private let ratingOptions: [(String, Double)] = [
@@ -394,7 +436,7 @@ struct PreferencesView: View {
                 }
                 .foregroundStyle(.white)
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
                 Text("Verborgen titels blijven weg uit Home en Search. My List blijft onaangetast.")
@@ -415,7 +457,7 @@ struct PreferencesView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
-                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .background(isSelected ? theme.accent : Color.white.opacity(0.06))
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
@@ -443,7 +485,7 @@ struct PreferencesView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 10)
-                                .background(isHidden ? theme.accent : theme.cardBackground)
+                                .background(isHidden ? theme.accent : Color.white.opacity(0.06))
                                 .foregroundStyle(isHidden ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
@@ -469,7 +511,7 @@ struct PreferencesView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
-                                .background(isSelected ? theme.accent : theme.cardBackground)
+                                .background(isSelected ? theme.accent : Color.white.opacity(0.06))
                                 .foregroundStyle(isSelected ? Color.black : Color.white)
                                 .clipShape(Capsule())
                         }
@@ -536,12 +578,12 @@ struct PreferencesView: View {
                 }
                 .foregroundStyle(.white)
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Preferences")
         #endif
@@ -549,7 +591,7 @@ struct PreferencesView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -558,6 +600,7 @@ struct PreferencesView: View {
 
 struct DesignView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private let bgColor = Color(hex: "#0B1017")
     private var currentTheme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
@@ -605,7 +648,7 @@ struct DesignView: View {
                             }
                         }
                         .padding(14)
-                        .background(currentTheme.cardBackground)
+                        .background(Color.white.opacity(0.06))
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16)
@@ -613,7 +656,7 @@ struct DesignView: View {
                         )
                     }
                     #if os(tvOS)
-                    .buttonStyle(.card)
+                    .buttonStyle(.bordered)
                     #else
                     .buttonStyle(.plain)
                     #endif
@@ -621,7 +664,7 @@ struct DesignView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Design")
         #endif
@@ -629,7 +672,7 @@ struct DesignView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -639,6 +682,7 @@ struct DesignView: View {
 struct HomeRowsView: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     private func moveUp(_ index: Int) {
@@ -703,7 +747,7 @@ struct HomeRowsView: View {
                             .foregroundStyle(.white)
                     }
                     .padding(16)
-                    .background(theme.cardBackground)
+                    .background(Color.white.opacity(0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
 
@@ -715,7 +759,7 @@ struct HomeRowsView: View {
                         .foregroundStyle(theme.accent)
                         .frame(maxWidth: .infinity)
                         .padding(14)
-                        .background(theme.cardBackground)
+                        .background(Color.white.opacity(0.06))
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 #if os(tvOS)
@@ -727,7 +771,7 @@ struct HomeRowsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Home rows")
         #endif
@@ -735,7 +779,7 @@ struct HomeRowsView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -755,7 +799,7 @@ struct SubtitlesSettingsView: View {
     @AppStorage("openSubtitlesPassword") private var openSubPassword: String = ""
 
     @State private var showSavedToast = false
-
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     private let languages = [
@@ -792,7 +836,7 @@ struct SubtitlesSettingsView: View {
                     }
                     .tint(theme.accent)
                     .padding(16)
-                    .background(theme.cardBackground)
+                    .background(Color.white.opacity(0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
 
@@ -848,13 +892,13 @@ struct SubtitlesSettingsView: View {
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .padding(14)
-                                .background(theme.cardBackground)
+                                .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                                 .foregroundStyle(.white)
 
                             SecureField("Password", text: $openSubPassword)
                                 .padding(14)
-                                .background(theme.cardBackground)
+                                .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                                 .foregroundStyle(.white)
 
@@ -865,7 +909,7 @@ struct SubtitlesSettingsView: View {
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
-                                    .background(theme.cardBackground)
+                                    .background(Color.white.opacity(0.08))
                                     .foregroundStyle(.white)
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
                             }
@@ -881,7 +925,7 @@ struct SubtitlesSettingsView: View {
             .padding(tvOSPadding)
             .padding(.bottom, 32)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Subtitles")
         .navigationBarTitleDisplayMode(.inline)
@@ -890,7 +934,7 @@ struct SubtitlesSettingsView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -936,7 +980,7 @@ struct SubtitlesSettingsView: View {
                 }
                 .padding(12)
             }
-            .background(theme.cardBackground)
+            .background(Color.white.opacity(0.06))
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
@@ -1014,7 +1058,7 @@ private struct FlowChipGrid: View {
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
-                        .background(isSelected ? theme.accent : theme.cardBackground)
+                        .background(isSelected ? theme.accent : Color.white.opacity(0.06))
                         .foregroundStyle(isSelected ? .black : .white)
                         .clipShape(Capsule())
                 }
@@ -1031,6 +1075,7 @@ private struct FlowChipGrid: View {
 struct DownloadsView: View {
     @StateObject private var downloadManager = DownloadManager.shared
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     private var downloadedList: [String] {
@@ -1081,7 +1126,7 @@ struct DownloadsView: View {
                                 Spacer()
                             }
                             .padding(14)
-                            .background(theme.cardBackground)
+                            .background(Color.white.opacity(0.06))
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                     }
@@ -1089,7 +1134,7 @@ struct DownloadsView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Downloads")
         #endif
@@ -1097,7 +1142,7 @@ struct DownloadsView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -1109,6 +1154,7 @@ struct ProfileProtectionView: View {
     @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
     @AppStorage("profilePinCode") private var profilePinCode: String = ""
     @State private var pinInput: String = ""
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
@@ -1171,12 +1217,12 @@ struct ProfileProtectionView: View {
                     }
                 }
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Profile protection")
         #endif
@@ -1184,7 +1230,7 @@ struct ProfileProtectionView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -1195,6 +1241,7 @@ struct LinkDevicesView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @State private var syncCode: String = ""
     @State private var generatedCode: String = String(Int.random(in: 100000...999999))
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
@@ -1228,7 +1275,7 @@ struct LinkDevicesView: View {
                     .foregroundStyle(theme.accent)
                 }
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
                 MHSectionHeader(title: "Get from another device")
@@ -1260,12 +1307,12 @@ struct LinkDevicesView: View {
                     #endif
                 }
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Link devices")
         #endif
@@ -1273,7 +1320,7 @@ struct LinkDevicesView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -1296,6 +1343,7 @@ struct SwitchProfileView: View {
     @State private var pinAttempt = ""
     @State private var pinError = false
 
+    private let bgColor = Color(hex: "#0B1017")
     private let colorOptions = ["#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
@@ -1346,7 +1394,7 @@ struct SwitchProfileView: View {
                             }
                         }
                         #if os(tvOS)
-                        .buttonStyle(.card)
+                        .buttonStyle(.bordered)
                         #else
                         .buttonStyle(.plain)
                         #endif
@@ -1367,7 +1415,7 @@ struct SwitchProfileView: View {
                         }
                     }
                     .padding(16)
-                    .background(theme.cardBackground)
+                    .background(Color.white.opacity(0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
 
@@ -1430,7 +1478,7 @@ struct SwitchProfileView: View {
                         }
                     }
                     .padding(16)
-                    .background(theme.cardBackground)
+                    .background(Color.white.opacity(0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .padding(.top, 6)
                 } else {
@@ -1442,7 +1490,7 @@ struct SwitchProfileView: View {
                             .foregroundStyle(theme.accent)
                             .frame(maxWidth: .infinity)
                             .padding(14)
-                            .background(theme.cardBackground)
+                            .background(Color.white.opacity(0.06))
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
                     #if os(tvOS)
@@ -1455,7 +1503,7 @@ struct SwitchProfileView: View {
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Switch profile")
         #endif
@@ -1479,7 +1527,7 @@ struct SwitchProfileView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
@@ -1492,6 +1540,7 @@ struct ConnectedAccountsView: View {
     @AppStorage("simklToken") private var simklToken: String = ""
     @State private var showTraktSheet = false
     @State private var showSimklSheet = false
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
     var body: some View {
@@ -1537,7 +1586,7 @@ struct ConnectedAccountsView: View {
                     #endif
                 }
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -1572,12 +1621,12 @@ struct ConnectedAccountsView: View {
                     #endif
                 }
                 .padding(16)
-                .background(theme.cardBackground)
+                .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .padding(tvOSPadding)
         }
-        .background(Color(hex: "#0B1017").ignoresSafeArea())
+        .background(bgColor.ignoresSafeArea())
         #if !os(tvOS)
         .navigationTitle("Connected accounts")
         #endif
@@ -1593,7 +1642,7 @@ struct ConnectedAccountsView: View {
 
     private var tvOSPadding: CGFloat {
         #if os(tvOS)
-        36
+        40
         #else
         16
         #endif
