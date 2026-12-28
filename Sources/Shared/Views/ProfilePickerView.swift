@@ -35,11 +35,14 @@ struct ProfilePickerView: View {
     @State private var showAddSheet = false
     @State private var editingProfileID: String?
     @FocusState private var focusedProfileID: String?
+    @FocusState private var isEditButtonFocused: Bool
+    @FocusState private var isAutoToggleFocused: Bool
 
     @State private var welcomeName: String?
     @State private var welcomeEmoji: String = "🦊"
     @State private var welcomeColorHex: String = "#C2410C"
 
+    private let bgColor = Color(hex: "#0B1017")
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
     }
@@ -58,7 +61,21 @@ struct ProfilePickerView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "#0B1017").ignoresSafeArea()
+            bgColor.ignoresSafeArea()
+
+            // Achtergrondafbeelding uit Assets.xcassets met donkere overlay
+            MHBundleImage(name: "mh_welcome_bg")
+                .scaledToFill()
+                .ignoresSafeArea()
+                .opacity(0.35)
+                .overlay(
+                    LinearGradient(
+                        colors: [bgColor.opacity(0.55), bgColor.opacity(0.82), bgColor],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea()
+                )
 
             if let name = welcomeName {
                 VStack(spacing: 20) {
@@ -77,10 +94,10 @@ struct ProfilePickerView: View {
                 VStack(spacing: 32) {
                     Spacer()
 
-                    VStack(spacing: 8) {
-                        Text("MediaHub")
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
+                    VStack(spacing: 12) {
+                        MHBundleImage(name: "mh_logo_header")
+                            .scaledToFit()
+                            .frame(height: 54)
 
                         Text(isEditing ? "Edit profiles" : "Who's watching?")
                             .font(.title2.weight(.semibold))
@@ -110,29 +127,62 @@ struct ProfilePickerView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 28)
                             .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.12))
+                            .background(Color.white.opacity(isEditButtonFocused ? 0.24 : 0.12))
                             .clipShape(Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(isEditButtonFocused ? Color.white : Color.clear, lineWidth: 2.5)
+                            )
+                            .scaleEffect(isEditButtonFocused ? 1.05 : 1.0)
+                            .animation(.easeOut(duration: 0.14), value: isEditButtonFocused)
                     }
-                    #if os(tvOS)
-                    .buttonStyle(.bordered)
-                    #else
                     .buttonStyle(.plain)
-                    #endif
+                    .focused($isEditButtonFocused)
                     .padding(.top, 8)
 
                     Spacer()
 
-                    Toggle(isOn: $autoSelectDefault) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Automatisch standaard profiel")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white)
-                            Text("Sla dit scherm over bij het openen van de app.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    // Custom focus-safe toggle (geen witte tvOS-balk)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            autoSelectDefault.toggle()
                         }
+                    } label: {
+                        HStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Automatisch standaard profiel")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white)
+                                Text("Sla dit scherm over bij het openen van de app.")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.6))
+                            }
+
+                            Spacer()
+
+                            ZStack(alignment: autoSelectDefault ? .trailing : .leading) {
+                                Capsule()
+                                    .fill(autoSelectDefault ? theme.accent : Color.white.opacity(0.2))
+                                    .frame(width: 56, height: 32)
+                                Circle()
+                                    .fill(autoSelectDefault ? Color.black : Color.white)
+                                    .frame(width: 24, height: 24)
+                                    .padding(4)
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 14)
+                        .background(Color.white.opacity(isAutoToggleFocused ? 0.14 : 0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .stroke(isAutoToggleFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isAutoToggleFocused ? 2.5 : 1)
+                        )
+                        .scaleEffect(isAutoToggleFocused ? 1.02 : 1.0)
+                        .animation(.easeOut(duration: 0.14), value: isAutoToggleFocused)
                     }
-                    .tint(theme.accent)
+                    .buttonStyle(.plain)
+                    .focused($isAutoToggleFocused)
                     .frame(maxWidth: 620)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 28)
@@ -260,6 +310,32 @@ private struct IdentifiableProfileID: Identifiable {
     let id: String
 }
 
+private struct MHEmojiOptionButton: View {
+    let emoji: String
+    let isSelected: Bool
+    let accent: Color
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Text(emoji)
+                .font(.title2)
+                .frame(width: 52, height: 52)
+                .background(isSelected ? accent.opacity(0.3) : Color.white.opacity(isFocused ? 0.18 : 0.06))
+                .clipShape(Circle())
+                .overlay(
+                    Circle()
+                        .stroke(isFocused ? Color.white : (isSelected ? accent : Color.clear), lineWidth: isFocused ? 2.5 : 2)
+                )
+                .scaleEffect(isFocused ? 1.1 : 1.0)
+                .animation(.easeOut(duration: 0.14), value: isFocused)
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
 private struct AddProfileSheet: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @Environment(\.dismiss) var dismiss
@@ -269,6 +345,7 @@ private struct AddProfileSheet: View {
     @State private var selectedEmoji = "🦊"
     @State private var selectedColorHex = "#C2410C"
     @State private var isKids = false
+    @FocusState private var isKidsFocused: Bool
 
     private let colorOptions = ["#C2410C", "#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
 
@@ -295,23 +372,13 @@ private struct AddProfileSheet: View {
 
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
                             ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
-                                Button {
+                                MHEmojiOptionButton(
+                                    emoji: emoji,
+                                    isSelected: selectedEmoji == emoji,
+                                    accent: theme.accent
+                                ) {
                                     selectedEmoji = emoji
-                                } label: {
-                                    Text(emoji)
-                                        .font(.title2)
-                                        .frame(width: 52, height: 52)
-                                        .background(selectedEmoji == emoji ? theme.accent.opacity(0.3) : Color.white.opacity(0.06))
-                                        .clipShape(Circle())
-                                        .overlay(
-                                            Circle().stroke(selectedEmoji == emoji ? theme.accent : Color.clear, lineWidth: 2)
-                                        )
                                 }
-                                #if os(tvOS)
-                                .buttonStyle(.bordered)
-                                #else
-                                .buttonStyle(.plain)
-                                #endif
                             }
                         }
                     }
@@ -337,9 +404,36 @@ private struct AddProfileSheet: View {
                         }
                     }
 
-                    Toggle("Kids profiel", isOn: $isKids)
-                        .tint(theme.accent)
-                        .foregroundStyle(.white)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            isKids.toggle()
+                        }
+                    } label: {
+                        HStack {
+                            Text("Kids profiel")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            ZStack(alignment: isKids ? .trailing : .leading) {
+                                Capsule()
+                                    .fill(isKids ? theme.accent : Color.white.opacity(0.2))
+                                    .frame(width: 56, height: 32)
+                                Circle()
+                                    .fill(isKids ? Color.black : Color.white)
+                                    .frame(width: 24, height: 24)
+                                    .padding(4)
+                            }
+                        }
+                        .padding(14)
+                        .background(Color.white.opacity(isKidsFocused ? 0.14 : 0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(isKidsFocused ? Color.white : Color.clear, lineWidth: 2)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .focused($isKidsFocused)
                 }
                 .padding()
             }
@@ -376,6 +470,8 @@ private struct EditProfileEmojiSheet: View {
     @Binding var autoSelectDefault: Bool
 
     @State private var selectedEmoji = "🦊"
+    @FocusState private var isDefaultFocused: Bool
+    @FocusState private var isDeleteFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -393,24 +489,14 @@ private struct EditProfileEmojiSheet: View {
 
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
                             ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
-                                Button {
+                                MHEmojiOptionButton(
+                                    emoji: emoji,
+                                    isSelected: selectedEmoji == emoji,
+                                    accent: theme.accent
+                                ) {
                                     selectedEmoji = emoji
                                     ProfileAvatarStore.setEmoji(emoji, for: profileId)
-                                } label: {
-                                    Text(emoji)
-                                        .font(.title2)
-                                        .frame(width: 52, height: 52)
-                                        .background(selectedEmoji == emoji ? theme.accent.opacity(0.3) : Color.white.opacity(0.06))
-                                        .clipShape(Circle())
-                                        .overlay(
-                                            Circle().stroke(selectedEmoji == emoji ? theme.accent : Color.clear, lineWidth: 2)
-                                        )
                                 }
-                                #if os(tvOS)
-                                .buttonStyle(.bordered)
-                                #else
-                                .buttonStyle(.plain)
-                                #endif
                             }
                         }
 
@@ -426,14 +512,15 @@ private struct EditProfileEmojiSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(defaultProfileId == profileId ? theme.accent : .white)
                             .padding(14)
-                            .background(Color.white.opacity(0.08))
+                            .background(Color.white.opacity(isDefaultFocused ? 0.16 : 0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(isDefaultFocused ? Color.white : Color.clear, lineWidth: 2)
+                            )
                         }
-                        #if os(tvOS)
-                        .buttonStyle(.bordered)
-                        #else
                         .buttonStyle(.plain)
-                        #endif
+                        .focused($isDefaultFocused)
 
                         if hubStore.profiles.count > 1 {
                             Button(role: .destructive) {
@@ -443,15 +530,16 @@ private struct EditProfileEmojiSheet: View {
                                 Label("Profiel verwijderen", systemImage: "trash")
                                     .frame(maxWidth: .infinity)
                                     .padding(12)
-                                    .background(Color.red.opacity(0.15))
+                                    .background(Color.red.opacity(isDeleteFocused ? 0.3 : 0.15))
                                     .foregroundStyle(.red)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(isDeleteFocused ? Color.red : Color.clear, lineWidth: 2)
+                                    )
                             }
-                            #if os(tvOS)
-                            .buttonStyle(.bordered)
-                            #else
                             .buttonStyle(.plain)
-                            #endif
+                            .focused($isDeleteFocused)
                         }
                     }
                 }
