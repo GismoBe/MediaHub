@@ -1,6 +1,16 @@
 import SwiftUI
 import AVKit
 
+enum VideoPlayerType: String, CaseIterable, Identifiable {
+    case aetherEngine = "AetherEngine (In-app)"
+    case infuse = "Infuse"
+    case vlc = "VLC"
+    case outplayer = "Outplayer"
+    case native = "Native"
+
+    var id: String { rawValue }
+}
+
 enum PlayerRouter {
     static func play(
         urlString: String,
