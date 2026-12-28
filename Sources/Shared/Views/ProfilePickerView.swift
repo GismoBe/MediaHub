@@ -134,7 +134,7 @@ struct ProfilePickerView: View {
                             .scaleEffect(isEditButtonFocused ? 1.05 : 1.0)
                             .animation(.easeOut(duration: 0.14), value: isEditButtonFocused)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
                     .focused($isEditButtonFocused)
                     .padding(.top, 8)
@@ -179,7 +179,7 @@ struct ProfilePickerView: View {
                         .scaleEffect(isAutoToggleFocused ? 1.02 : 1.0)
                         .animation(.easeOut(duration: 0.14), value: isAutoToggleFocused)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
                     .focused($isAutoToggleFocused)
                     .frame(maxWidth: 620)
@@ -274,7 +274,7 @@ struct ProfilePickerView: View {
                 .scaleEffect(isFocused ? 1.12 : 1.0)
                 .animation(.easeOut(duration: 0.16), value: isFocused)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MHFlatButtonStyle())
             .mhDisableNativeFocusEffect()
             .focused($focusedProfileID, equals: profile.id)
         }
@@ -301,7 +301,7 @@ struct ProfilePickerView: View {
             .scaleEffect(addFocused ? 1.12 : 1.0)
             .animation(.easeOut(duration: 0.16), value: addFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($focusedProfileID, equals: "__add__")
     }
@@ -332,7 +332,7 @@ private struct MHEmojiOptionButton: View {
                 .scaleEffect(isFocused ? 1.1 : 1.0)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -401,7 +401,7 @@ private struct AddProfileSheet: View {
                                             Circle().stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
                                         )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                             }
                         }
@@ -435,7 +435,7 @@ private struct AddProfileSheet: View {
                                 .stroke(isKidsFocused ? Color.white : Color.clear, lineWidth: 2)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
                     .focused($isKidsFocused)
                 }
@@ -523,7 +523,7 @@ private struct EditProfileEmojiSheet: View {
                                     .stroke(isDefaultFocused ? Color.white : Color.clear, lineWidth: 2)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                         .focused($isDefaultFocused)
 
@@ -543,7 +543,7 @@ private struct EditProfileEmojiSheet: View {
                                             .stroke(isDeleteFocused ? Color.red : Color.clear, lineWidth: 2)
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MHFlatButtonStyle())
                             .mhDisableNativeFocusEffect()
                             .focused($isDeleteFocused)
                         }

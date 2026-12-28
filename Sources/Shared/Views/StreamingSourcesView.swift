@@ -74,7 +74,7 @@ struct StreamingSourcesView: View {
                         }
                         .padding(16)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
 
                     if showBuiltInAddons {
                         ForEach($sourcesStore.builtInAddons) { $addon in
@@ -119,7 +119,7 @@ struct StreamingSourcesView: View {
                         }
                         .padding(16)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
 
                     if showCustomAddons && !sourcesStore.customAddons.isEmpty {
                         ForEach($sourcesStore.customAddons) { $addon in
@@ -145,7 +145,7 @@ struct StreamingSourcesView: View {
                                         .font(.caption)
                                         .foregroundStyle(.red.opacity(0.85))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                             }
                             .padding(14)
                         }
@@ -184,7 +184,7 @@ struct StreamingSourcesView: View {
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                 }
                 .padding(.top, 4)
             }
@@ -216,7 +216,7 @@ struct StreamingSourcesView: View {
             .background(theme.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
     }
 }
 

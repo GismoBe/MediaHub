@@ -150,7 +150,7 @@ struct MediaDetailView: View {
                                     )
                                 }
                                 .disabled(fetchedStreams.isEmpty)
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
 
                                 Button {
                                     hubStore.toggleMyList(current)
@@ -162,7 +162,7 @@ struct MediaDetailView: View {
                                         accent: theme.accent
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
 
                                 Button {
                                     if current.type == "series" {
@@ -185,7 +185,7 @@ struct MediaDetailView: View {
                                         accent: theme.accent
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
 
                                 if let tURL = trailerURL {
                                     Button {
@@ -193,7 +193,7 @@ struct MediaDetailView: View {
                                     } label: {
                                         MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(MHFlatButtonStyle())
                                 }
                             }
                             .padding(.top, 6)
@@ -273,7 +273,7 @@ struct MediaDetailView: View {
                                                     }
                                                 )
                                             }
-                                            .buttonStyle(.plain)
+                                            .buttonStyle(MHFlatButtonStyle())
                                         }
                                     }
                                     .padding(.vertical, 8)
@@ -563,7 +563,7 @@ struct MHChipButton: View {
                 .scaleEffect(isFocused ? 1.04 : 1.0)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .focused($isFocused)
     }
 }
@@ -634,7 +634,7 @@ private struct MHStreamCard: View {
             .scaleEffect(isFocused ? 1.04 : 1.0)
             .animation(.easeOut(duration: 0.16), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .focused($isFocused)
     }
 }
@@ -691,7 +691,7 @@ struct EpisodeCardView: View {
                                 .background(Color.black.opacity(0.45))
                                 .clipShape(Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .padding(8)
                     }
                     Spacer()

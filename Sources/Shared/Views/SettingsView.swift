@@ -231,7 +231,7 @@ private struct MHToggleRow: View {
             .scaleEffect(isFocused ? 1.015 : 1.0)
             .animation(.easeOut(duration: 0.14), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -279,7 +279,7 @@ private struct MHProfileCardLink: View {
             .scaleEffect(isFocused ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.15), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -330,7 +330,7 @@ private struct MHSettingsCardLink<Destination: View>: View {
             .scaleEffect(isFocused ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.15), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -387,7 +387,7 @@ struct ExternalPlayerView: View {
                         .foregroundStyle(isInternalSelected ? Color.black : Color.white)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
 
                     MHSectionHeader(title: "Extern (Andere app)")
@@ -667,7 +667,7 @@ struct DesignView: View {
                                     .stroke(appThemeRaw == item.rawValue ? currentTheme.accent : Color.clear, lineWidth: 1.5)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                     }
                 }
@@ -732,7 +732,7 @@ struct HomeRowsView: View {
                                         .font(.caption.bold())
                                         .foregroundStyle(index == 0 ? .secondary.opacity(0.4) : theme.accent)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                                 .disabled(index == 0)
 
@@ -743,7 +743,7 @@ struct HomeRowsView: View {
                                         .font(.caption.bold())
                                         .foregroundStyle(index == hubStore.homeRows.count - 1 ? .secondary.opacity(0.4) : theme.accent)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                                 .disabled(index == hubStore.homeRows.count - 1)
                             }
@@ -767,7 +767,7 @@ struct HomeRowsView: View {
                             .background(Color.white.opacity(0.06))
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
                     .padding(.top, 8)
                 }
@@ -910,7 +910,7 @@ struct SubtitlesSettingsView: View {
                                         .foregroundStyle(.white)
                                         .clipShape(RoundedRectangle(cornerRadius: 14))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                             }
                         }
@@ -1178,7 +1178,7 @@ struct ProfileProtectionView: View {
                                     .background(theme.accent)
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MHFlatButtonStyle())
                             .mhDisableNativeFocusEffect()
 
                             if !profilePinCode.isEmpty {
@@ -1248,7 +1248,7 @@ struct LinkDevicesView: View {
                         }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(theme.accent)
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                     }
                     .padding(16)
@@ -1276,7 +1276,7 @@ struct LinkDevicesView: View {
                                 .background(theme.accent)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                     }
                     .padding(16)
@@ -1369,7 +1369,7 @@ struct SwitchProfileView: View {
                                     }
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MHFlatButtonStyle())
                             .mhDisableNativeFocusEffect()
 
                             if hubStore.profiles.count > 1 {
@@ -1380,7 +1380,7 @@ struct SwitchProfileView: View {
                                         .font(.subheadline)
                                         .foregroundStyle(.red.opacity(0.85))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                             }
                         }
@@ -1414,7 +1414,7 @@ struct SwitchProfileView: View {
                                                     .stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
                                             )
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(MHFlatButtonStyle())
                                     .mhDisableNativeFocusEffect()
                                 }
                             }
@@ -1431,7 +1431,7 @@ struct SwitchProfileView: View {
                                 .background(Color.white.opacity(0.1))
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
 
                                 Button("Opslaan") {
@@ -1446,7 +1446,7 @@ struct SwitchProfileView: View {
                                 .foregroundStyle(.black)
                                 .font(.subheadline.weight(.semibold))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .buttonStyle(.plain)
+                                .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
                             }
                         }
@@ -1466,7 +1466,7 @@ struct SwitchProfileView: View {
                                 .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                         .padding(.top, 6)
                     }
@@ -1552,7 +1552,7 @@ struct ConnectedAccountsView: View {
                                 .background(traktToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                     }
                     .padding(16)
@@ -1584,7 +1584,7 @@ struct ConnectedAccountsView: View {
                                 .background(simklToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                     }
                     .padding(16)

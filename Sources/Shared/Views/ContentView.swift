@@ -191,7 +191,7 @@ struct DiscoverView: View {
                 VStack(alignment: .leading, spacing: 36) {
                     MHBundleImage(name: "mh_logo_header")
                         .scaledToFit()
-                        .frame(height: 44)
+                        .frame(height: 64)
                         .padding(.horizontal, 40)
 
                     if cinemeta.isLoading {
@@ -397,7 +397,7 @@ struct HeroBannerView: View {
                             isFocused: isMyListFocused
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MHFlatButtonStyle())
                     .mhDisableNativeFocusEffect()
                     .focused($isMyListFocused)
 
@@ -413,7 +413,7 @@ struct HeroBannerView: View {
                                 isFocused: isTrailerFocused
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MHFlatButtonStyle())
                         .mhDisableNativeFocusEffect()
                         .focused($isTrailerFocused)
                     }
@@ -448,7 +448,7 @@ struct MHHeroDetailsLink: View {
                 isFocused: isFocused
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -508,8 +508,9 @@ struct PosterRow: View {
                     }
                 }
                 .padding(.horizontal, 40)
-                .padding(.vertical, 16)
+                .padding(.vertical, 30)
             }
+            .scrollClipDisabled()
         }
     }
 }
@@ -526,7 +527,7 @@ struct MHPosterLink: View {
         } label: {
             PosterCard(item: item, isFocused: isFocused, badge: badge)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($isFocused)
     }
@@ -555,7 +556,7 @@ struct PosterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AsyncImage(url: URL(string: item.poster ?? "")) { image in
+            AsyncImage(url: URL(string: (item.poster ?? "").replacingOccurrences(of: "/poster/medium/", with: "/poster/large/"))) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 RoundedRectangle(cornerRadius: 14)
