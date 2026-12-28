@@ -63,62 +63,62 @@ struct SettingsView: View {
                     .padding(.bottom, 4)
                 #endif
 
-                AuroraProfileCardLink(hubStore: hubStore, theme: theme)
+                MHProfileCardLink(hubStore: hubStore, theme: theme)
 
                 VStack(alignment: .leading, spacing: 14) {
                     sectionHeader("WATCHING")
 
                     LazyVGrid(columns: gridColumns, spacing: 18) {
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "slider.horizontal.3",
                             title: "Preferences",
                             value: activeFilterCount == 0 ? preferredQuality : "\(activeFilterCount) filters on",
                             theme: theme
                         ) { PreferencesView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "paintpalette",
                             title: "Design",
                             value: theme.rawValue,
                             theme: theme
                         ) { DesignView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "list.bullet.rectangle",
                             title: "Home rows",
                             value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) active",
                             theme: theme
                         ) { HomeRowsView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "captions.bubble",
                             title: "Subtitles",
                             value: subtitlesLanguage,
                             theme: theme
                         ) { SubtitlesSettingsView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "arrow.down.circle",
                             title: "Downloads",
                             value: "Offline",
                             theme: theme
                         ) { DownloadsView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "person.2",
                             title: "Switch profile",
                             value: hubStore.activeProfile.name,
                             theme: theme
                         ) { SwitchProfileView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "lock.shield",
                             title: "Profile protection",
                             value: profilePinEnabled ? "Aan" : "Uit",
                             theme: theme
                         ) { ProfileProtectionView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "play.rectangle.on.rectangle",
                             title: "Videospeler",
                             value: defaultPlayerRaw == VideoPlayerType.aetherEngine.rawValue
@@ -133,21 +133,21 @@ struct SettingsView: View {
                     sectionHeader("SOURCES AND ACCOUNTS")
 
                     LazyVGrid(columns: gridColumns, spacing: 18) {
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "server.rack",
                             title: "Streaming sources",
                             value: sourcesSummary,
                             theme: theme
                         ) { StreamingSourcesView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "link",
                             title: "Connected accounts",
                             value: accountsSummary,
                             theme: theme
                         ) { ConnectedAccountsView() }
 
-                        AuroraSettingsCardLink(
+                        MHSettingsCardLink(
                             icon: "rectangle.connected.to.line.below",
                             title: "Link devices",
                             value: "Sync",
@@ -180,7 +180,7 @@ struct SettingsView: View {
     }
 }
 
-private struct AuroraProfileCardLink: View {
+private struct MHProfileCardLink: View {
     @ObservedObject var hubStore: MediaHubStore
     let theme: AppTheme
     @FocusState private var isFocused: Bool
@@ -227,7 +227,7 @@ private struct AuroraProfileCardLink: View {
     }
 }
 
-private struct AuroraSettingsCardLink<Destination: View>: View {
+private struct MHSettingsCardLink<Destination: View>: View {
     let icon: String
     let title: String
     let value: String
