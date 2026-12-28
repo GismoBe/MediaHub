@@ -352,7 +352,7 @@ struct MediaDetailView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 18) {
                                     ForEach(fetchedStreams) { source in
-                                        AuroraStreamCard(
+                                        MHStreamCard(
                                             source: source,
                                             theme: theme,
                                             onPlay: {
@@ -469,7 +469,7 @@ struct MediaDetailView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 24) {
                                     ForEach(similarItems) { sim in
-                                        AuroraPosterLink(item: sim, cinemeta: cinemeta)
+                                        MHPosterLink(item: sim, cinemeta: cinemeta)
                                     }
                                 }
                                 .padding(.vertical, 16)
@@ -587,7 +587,7 @@ struct MediaDetailView: View {
     }
 }
 
-private struct AuroraStreamCard: View {
+private struct MHStreamCard: View {
     let source: FetchedStream
     let theme: AppTheme
     let onPlay: () -> Void
