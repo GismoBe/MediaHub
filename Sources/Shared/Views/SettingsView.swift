@@ -707,6 +707,62 @@ struct SubtitlesSettingsView: View {
 }
 
 struct DownloadsView: View {
+    @StateObject private var downloadManager = DownloadManager.shared
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+
+    private var downloadedList: [String] {
+        Array(downloadManager.downloadedURLs).sorted()
+    }
+
+    var body: some View {
+        ScrollView {
+            if downloadedList.isEmpty {
+                VStack(spacing: 14) {
+                    Spacer(minLength: 100)
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 48))
+                        .foregroundStyle(theme.accent.opacity(0.8))
+                    Text("Nog geen downloads")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text("Films en afleveringen die je offline opslaat verschijnen hier.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(downloadedList, id: \.self) { urlString in
+                        let localURL = downloadManager.localFileURL(for: urlString)
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(localURL?.lastPathComponent ?? "Offline video")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text("Beschikbaar offline")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .background(theme.cardBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                }
+                .padding()
+            }
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Downloads")
+    }
+}
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
 
