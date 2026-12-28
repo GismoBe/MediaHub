@@ -787,7 +787,7 @@ struct LinkDevicesView: View {
     }
 }
 
-struct struct UnusedStreamingSourcesView: View {
+struct UnusedStreamingSourcesView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
 
     // Debrid API keys
