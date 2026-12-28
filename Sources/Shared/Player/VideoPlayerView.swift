@@ -18,7 +18,7 @@ enum PlayerRouter {
         engine: VideoPlayerType,
         openURL: OpenURLAction,
         onOpenInternal: (URL) -> Void,
-        onExternalUnavailable: (String) -> Void
+        onExternalUnavailable: @escaping (String) -> Void
     ) {
         guard let streamURL = URL(string: urlString) else {
             onExternalUnavailable("Ongeldige stream-URL.")
