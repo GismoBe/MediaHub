@@ -36,7 +36,6 @@ struct ProfilePickerView: View {
     @State private var editingProfileID: String?
     @FocusState private var focusedProfileID: String?
 
-    // Welcome back tussenscherm
     @State private var welcomeName: String?
     @State private var welcomeEmoji: String = "🦊"
     @State private var welcomeColorHex: String = "#C2410C"
@@ -59,7 +58,7 @@ struct ProfilePickerView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "#0A0F14").ignoresSafeArea()
+            Color(hex: "#0B1017").ignoresSafeArea()
 
             if let name = welcomeName {
                 VStack(spacing: 20) {
@@ -344,7 +343,7 @@ private struct AddProfileSheet: View {
                 }
                 .padding()
             }
-            .background(Color(hex: "#0A0F14").ignoresSafeArea())
+            .background(Color(hex: "#0B1017").ignoresSafeArea())
             .navigationTitle("Nieuw profiel")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -458,7 +457,7 @@ private struct EditProfileEmojiSheet: View {
                 }
                 .padding()
             }
-            .background(Color(hex: "#0A0F14").ignoresSafeArea())
+            .background(Color(hex: "#0B1017").ignoresSafeArea())
             .navigationTitle("Profiel bewerken")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
