@@ -1,0 +1,24 @@
+import SwiftUI
+
+/// Zacht vallende sneeuw achter de inhoud.
+struct SnowView: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
+            Canvas { context, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                for i in 0..<90 {
+                    let n = Double(i)
+                    let x = (n * 0.6180339).truncatingRemainder(dividingBy: 1) * size.width
+                        + sin(t * 0.4 + n) * 20
+                    let speed = 14 + Double(i % 5) * 6
+                    let y = (n * 97 + t * speed).truncatingRemainder(dividingBy: max(size.height, 1))
+                    let r = 2 + Double(i % 3) * 1.5
+                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                                 with: .color(.white.opacity(0.35)))
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
