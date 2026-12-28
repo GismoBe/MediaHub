@@ -27,12 +27,18 @@ struct ProfilePickerView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("autoSelectDefaultProfile") private var autoSelectDefault: Bool = false
     @AppStorage("defaultProfileId") private var defaultProfileId: String = ""
+    @AppStorage("showWelcomeScreen") private var showWelcomeScreen: Bool = true
 
     let onProfileSelected: () -> Void
 
     @State private var isEditing = false
     @State private var showAddSheet = false
     @State private var editingProfileID: String?
+
+    // Welcome back tussenscherm
+    @State private var welcomeName: String?
+    @State private var welcomeEmoji: String = "🦊"
+    @State private var welcomeColorHex: String = "#C2410C"
 
     private var theme: AppTheme {
         AppTheme(rawValue: appThemeRaw) ?? .mediaHub
@@ -46,123 +52,150 @@ struct ProfilePickerView: View {
         ZStack {
             Color(hex: "#0A0F14").ignoresSafeArea()
 
-            VStack(spacing: 28) {
-                Spacer()
+            if let name = welcomeName {
+                // Welcome back animatie
+                VStack(spacing: 20) {
+                    Circle()
+                        .fill(Color(hex: welcomeColorHex))
+                        .frame(width: 120, height: 120)
+                        .overlay(Text(welcomeEmoji).font(.system(size: 60)))
+                        .shadow(color: Color(hex: welcomeColorHex).opacity(0.45), radius: 24)
 
-                Text("MediaHub")
-                    .font(.system(size: 38, weight: .bold))
-                    .foregroundStyle(.white)
+                    Text("Welcome back, \(name)")
+                        .font(.title.bold())
+                        .foregroundStyle(.white)
+                }
+                .transition(.scale.combined(with: .opacity))
+            } else {
+                VStack(spacing: 28) {
+                    Spacer()
 
-                Text(isEditing ? "Edit profiles" : "Who's watching?")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.95))
+                    Text("MediaHub")
+                        .font(.system(size: 38, weight: .bold))
+                        .foregroundStyle(.white)
 
-                LazyVGrid(columns: gridColumns, spacing: 24) {
-                    ForEach(hubStore.profiles) { profile in
-                        Button {
-                            if isEditing {
-                                editingProfileID = profile.id
-                            } else {
-                                hubStore.activeProfileId = profile.id
-                                onProfileSelected()
-                            }
-                        } label: {
-                            VStack(spacing: 10) {
-                                ZStack(alignment: .topTrailing) {
-                                    Circle()
-                                        .fill(Color(hex: profile.avatarColorHex))
-                                        .frame(width: 96, height: 96)
-                                        .overlay(
-                                            Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
-                                                .font(.system(size: 46))
-                                        )
+                    Text(isEditing ? "Edit profiles" : "Who's watching?")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.95))
 
-                                    if isEditing {
-                                        Circle()
-                                            .fill(Color.black.opacity(0.75))
-                                            .frame(width: 30, height: 30)
-                                            .overlay(
-                                                Image(systemName: "pencil")
-                                                    .font(.caption.bold())
-                                                    .foregroundStyle(.white)
-                                            )
-                                            .offset(x: 4, y: -4)
-                                    } else if defaultProfileId == profile.id && autoSelectDefault {
-                                        Circle()
-                                            .fill(theme.accent)
-                                            .frame(width: 24, height: 24)
-                                            .overlay(
-                                                Image(systemName: "checkmark")
-                                                    .font(.caption2.bold())
-                                                    .foregroundStyle(.black)
-                                            )
-                                            .offset(x: 2, y: -2)
+                    LazyVGrid(columns: gridColumns, spacing: 24) {
+                        ForEach(hubStore.profiles) { profile in
+                            Button {
+                                if isEditing {
+                                    editingProfileID = profile.id
+                                } else {
+                                    hubStore.activeProfileId = profile.id
+                                    if showWelcomeScreen {
+                                        welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
+                                        welcomeColorHex = profile.avatarColorHex
+                                        withAnimation(.easeOut(duration: 0.25)) {
+                                            welcomeName = profile.name
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                                            onProfileSelected()
+                                        }
+                                    } else {
+                                        onProfileSelected()
                                     }
                                 }
+                            } label: {
+                                VStack(spacing: 10) {
+                                    ZStack(alignment: .topTrailing) {
+                                        Circle()
+                                            .fill(Color(hex: profile.avatarColorHex))
+                                            .frame(width: 96, height: 96)
+                                            .overlay(
+                                                Text(ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name))
+                                                    .font(.system(size: 46))
+                                            )
 
-                                Text(profile.name)
+                                        if isEditing {
+                                            Circle()
+                                                .fill(Color.black.opacity(0.75))
+                                                .frame(width: 30, height: 30)
+                                                .overlay(
+                                                    Image(systemName: "pencil")
+                                                        .font(.caption.bold())
+                                                        .foregroundStyle(.white)
+                                                )
+                                                .offset(x: 4, y: -4)
+                                        } else if defaultProfileId == profile.id && autoSelectDefault {
+                                            Circle()
+                                                .fill(theme.accent)
+                                                .frame(width: 24, height: 24)
+                                                .overlay(
+                                                    Image(systemName: "checkmark")
+                                                        .font(.caption2.bold())
+                                                        .foregroundStyle(.black)
+                                                )
+                                                .offset(x: 2, y: -2)
+                                        }
+                                    }
+
+                                    Text(profile.name)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Button {
+                            showAddSheet = true
+                        } label: {
+                            VStack(spacing: 10) {
+                                Circle()
+                                    .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
+                                    .foregroundStyle(.white.opacity(0.35))
+                                    .frame(width: 96, height: 96)
+                                    .overlay(
+                                        Image(systemName: "plus")
+                                            .font(.system(size: 32, weight: .light))
+                                            .foregroundStyle(.white.opacity(0.7))
+                                    )
+
+                                Text("Add")
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
+                                    .foregroundStyle(.white.opacity(0.8))
                             }
                         }
                         .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 28)
 
                     Button {
-                        showAddSheet = true
-                    } label: {
-                        VStack(spacing: 10) {
-                            Circle()
-                                .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-                                .foregroundStyle(.white.opacity(0.35))
-                                .frame(width: 96, height: 96)
-                                .overlay(
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 32, weight: .light))
-                                        .foregroundStyle(.white.opacity(0.7))
-                                )
-
-                            Text("Add")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.8))
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isEditing.toggle()
                         }
+                    } label: {
+                        Text(isEditing ? "Done" : "Edit profiles")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 12)
+                            .background(Color.white.opacity(0.1))
+                            .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 28)
+                    .padding(.top, 8)
 
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isEditing.toggle()
+                    Spacer()
+
+                    Toggle(isOn: $autoSelectDefault) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Automatisch standaard profiel")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white)
+                            Text("Sla dit scherm over bij het openen van de app.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                } label: {
-                    Text(isEditing ? "Done" : "Edit profiles")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 12)
-                        .background(Color.white.opacity(0.1))
-                        .clipShape(Capsule())
+                    .tint(theme.accent)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 8)
-
-                Spacer()
-
-                Toggle(isOn: $autoSelectDefault) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Automatisch standaard profiel")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.white)
-                        Text("Sla dit scherm over bij het openen van de app.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .tint(theme.accent)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
             }
         }
         .sheet(isPresented: $showAddSheet) {
