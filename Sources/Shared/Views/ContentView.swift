@@ -277,6 +277,9 @@ struct HeroBannerView: View {
     let theme: AppTheme
     var height: CGFloat = 360
 
+    @FocusState private var isMyListFocused: Bool
+    @FocusState private var isTrailerFocused: Bool
+
     private let bgColor = Color(hex: "#0B1017")
 
     private var trailerURL: URL? {
@@ -352,12 +355,7 @@ struct HeroBannerView: View {
                 }
 
                 HStack(spacing: 14) {
-                    NavigationLink {
-                        MediaDetailView(item: item, cinemeta: cinemeta)
-                    } label: {
-                        MHPillLabel(title: "Details", icon: "play.fill", isPrimary: true, accent: theme.accent)
-                    }
-                    .buttonStyle(.plain)
+                    MHHeroDetailsLink(item: item, cinemeta: cinemeta, accent: theme.accent)
 
                     Button {
                         hubStore.toggleMyList(item)
@@ -366,18 +364,27 @@ struct HeroBannerView: View {
                             title: hubStore.isInMyList(item) ? "In My List" : "My List",
                             icon: hubStore.isInMyList(item) ? "checkmark" : "plus",
                             isPrimary: false,
-                            accent: theme.accent
+                            accent: theme.accent,
+                            isFocused: isMyListFocused
                         )
                     }
                     .buttonStyle(.plain)
+                    .focused($isMyListFocused)
 
                     if playTrailers, let tURL = trailerURL {
                         Button {
                             openURL(tURL)
                         } label: {
-                            MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
+                            MHPillLabel(
+                                title: "Trailer",
+                                icon: "film",
+                                isPrimary: false,
+                                accent: theme.accent,
+                                isFocused: isTrailerFocused
+                            )
                         }
                         .buttonStyle(.plain)
+                        .focused($isTrailerFocused)
                     }
                 }
                 .padding(.top, 4)
@@ -392,12 +399,35 @@ struct HeroBannerView: View {
     }
 }
 
+struct MHHeroDetailsLink: View {
+    let item: MediaItem
+    @ObservedObject var cinemeta: CinemetaService
+    let accent: Color
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationLink {
+            MediaDetailView(item: item, cinemeta: cinemeta)
+        } label: {
+            MHPillLabel(
+                title: "Details",
+                icon: "play.fill",
+                isPrimary: true,
+                accent: accent,
+                isFocused: isFocused
+            )
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+    }
+}
+
 struct MHPillLabel: View {
     let title: String
     let icon: String
     let isPrimary: Bool
     let accent: Color
-    @FocusState private var isFocused: Bool
+    var isFocused: Bool = false
 
     var body: some View {
         Label(title, systemImage: icon)
@@ -413,7 +443,6 @@ struct MHPillLabel: View {
             )
             .scaleEffect(isFocused ? 1.05 : 1.0)
             .animation(.easeOut(duration: 0.14), value: isFocused)
-            .focused($isFocused)
     }
 }
 
@@ -684,13 +713,20 @@ struct MyListView: View {
 
 struct MHBundleImage: View {
     let name: String
+
     var body: some View {
-        if let path = Bundle.main.path(forResource: name, ofType: "png"),
-           let uiImage = UIImage(contentsOfFile: path) {
+        if let uiImage = UIImage(named: name) {
+            Image(uiImage: uiImage)
+                .resizable()
+        } else if let path = Bundle.main.path(forResource: name, ofType: "png"),
+                  let uiImage = UIImage(contentsOfFile: path) {
             Image(uiImage: uiImage)
                 .resizable()
         } else {
-            Color.clear
+            Text("MEDIAHUB")
+                .font(.headline.weight(.black))
+                .tracking(2)
+                .foregroundStyle(.white)
         }
     }
-}
+} 
