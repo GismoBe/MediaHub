@@ -65,7 +65,7 @@ enum StreamFetcherService {
         let serverStreams = title.isEmpty ? [] : await MediaServerService.fetchOwnServerStreams(title: title, store: store)
 
         let activeAddons = (store.builtInAddons + store.customAddons)
-            .filter { $0.isEnabled && $0.id != "opensubtitles" }
+            .filter { $0.isEnabled && $0.id != "opensubtitles" && $0.id != "mediafusion" }
 
         let targetId: String
         if type == "series", let s = season, let e = episode {
@@ -102,20 +102,20 @@ enum StreamFetcherService {
         }
 
         let preferred = UserDefaults.standard.string(forKey: "preferredQuality") ?? "Best available"
-let targetRank: Int = {
-    switch preferred {
-    case "1080p": return 3
-    case "720p":  return 2
-    default:      return 4
-    }
-}()
+        let targetRank: Int = {
+            switch preferred {
+            case "1080p": return 3
+            case "720p":  return 2
+            default:      return 4
+            }
+        }()
 
-let sorted = collected.sorted { a, b in
-    let aMatches = (a.qualityRank == targetRank)
-    let bMatches = (b.qualityRank == targetRank)
-    if aMatches != bMatches { return aMatches }
-    return a.qualityRank > b.qualityRank
-}
+        let sorted = collected.sorted { a, b in
+            let aMatches = (a.qualityRank == targetRank)
+            let bMatches = (b.qualityRank == targetRank)
+            if aMatches != bMatches { return aMatches }
+            return a.qualityRank > b.qualityRank
+        }
 
         return sorted.enumerated().map { idx, item in
             let isBest = (idx == 0 && !sorted.isEmpty)
@@ -190,20 +190,6 @@ let sorted = collected.sorted { a, b in
                     }
                 }
 
-            case "mediafusion":
-                if let d = debrid {
-                    let config: [String: Any] = [
-                        "streaming_provider": [
-                            "service": d.cometService,
-                            "token": d.key
-                        ]
-                    ]
-                    if let data = try? JSONSerialization.data(withJSONObject: config) {
-                        let b64 = data.base64EncodedString()
-                        base = "\(base)/\(b64)"
-                    }
-                }
-
             case "easynews":
                 let user = store.easynewsUser.trimmingCharacters(in: .whitespacesAndNewlines)
                 let pass = store.easynewsPass.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -240,6 +226,14 @@ let sorted = collected.sorted { a, b in
             return rawStreams.compactMap { raw -> FetchedStream? in
                 guard let streamURL = raw.url, !streamURL.isEmpty else { return nil }
                 let combinedText = [raw.name, raw.title, raw.description].compactMap { $0 }.joined(separator: " ")
+
+                // Filter foutmeldingen / ongeldige configuraties weg
+                let lowerCombined = combinedText.lowercased()
+                if (lowerCombined.contains("invalid") && lowerCombined.contains("configuration"))
+                    || lowerCombined.contains("failed to") {
+                    return nil
+                }
+
                 let (quality, rank) = detectQuality(in: combinedText)
                 let cleanFilename = (raw.title ?? raw.description ?? raw.name ?? "Stream")
                     .components(separatedBy: .newlines)
