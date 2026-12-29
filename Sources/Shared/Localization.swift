@@ -10,6 +10,50 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    On|Aan
+    AetherEngine plays inside MediaHub. External players such as Infuse, VLC and Outplayer open the stream in their own app.|AetherEngine speelt direct binnen MediaHub. Externe spelers zoals Infuse, VLC en Outplayer openen de stream in hun eigen app.
+    Choose a theme|Kies een thema
+    Home rows and order|Startscherm rijen & volgorde
+    Reset to default|Reset naar standaard
+    No downloads yet|Nog geen downloads
+    Films and episodes you save offline appear here.|Films en afleveringen die je offline opslaat verschijnen hier.
+    Protect profiles with a PIN|Bescherm profielen met pincode
+    Set a 4-digit PIN|Stel een 4-cijferige pincode in
+    Save PIN|Pincode opslaan
+    Use this code on your iPad or Apple TV to transfer profiles, settings and My List.|Gebruik deze code op je iPad of Apple TV om profielen, instellingen en My List over te zetten.
+    This profile is protected with a PIN.|Dit profiel is beveiligd met een pincode.
+    Trackers per profile|Trackers per profiel
+    Not connected|Niet verbonden
+    Sync your watch history and My List automatically with Trakt.|Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt.
+    Track films, series and anime with Simkl.|Houd films, series en anime bij via Simkl.
+    This is your default profile|Dit is je standaard profiel
+    Set as default profile|Instellen als standaard profiel
+    Edit profile|Profiel bewerken
+    Trailer cannot open|Trailer kan niet openen
+    Install the YouTube app on your Apple TV.|Installeer de YouTube-app op je Apple TV.
+    Fetching streams from your add-ons...|Streams ophalen uit je addons...
+    No streams found. Check in Settings → Streaming sources that you entered a debrid API key or added your own Stremio add-on.|Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.
+    External player not opened|Externe speler niet geopend
+    Search films or series...|Films of series zoeken...
+    Your list is still empty|Je lijst is nog leeg
+    Tap + My List on a film or series to save it here.|Tik op + My List bij een film of serie om hem hier op te slaan.
+    https://... or stremio://...|https://... of stremio://...
+    Audio and subtitles|Audio en ondertitels
+    OPENSUBTITLES ACCOUNT|OPENSUBTITLES-ACCOUNT
+    Sign in with your opensubtitles.com account. You also need your own API key.|Log in met je account van opensubtitles.com. Je hebt ook een eigen API-sleutel nodig.
+    Sign in|Inloggen
+    Sign out|Uitloggen
+    Username|Gebruikersnaam
+    Password|Wachtwoord
+    Sign in failed. Check your details and API key.|Inloggen mislukt. Controleer je gegevens en API-sleutel.
+    SUBTITLES|ONDERTITELS
+    SUBTITLE STYLE|STIJL ONDERTITELS
+    LANGUAGE|TAAL
+    Size|Grootte
+    Colour|Kleur
+    Outline|Rand
+    Background|Achtergrond
+    Position|Positie
     Key added|Sleutel toegevoegd
     Not set up|Niet ingesteld
     NOW SHOWING|NU TE ZIEN
