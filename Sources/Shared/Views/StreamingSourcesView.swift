@@ -30,16 +30,17 @@ struct StreamingSourcesView: View {
         }
     }
 
+    @State private var openEditor: SourceEditor?
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 MHSectionHeader(title: "Debrid & Usenet")
 
-                sourceRow(title: "TorBox", configured: !sourcesStore.torboxKey.isEmpty) { activeEditor = .torbox }
-                sourceRow(title: "Real-Debrid", configured: !sourcesStore.realDebridKey.isEmpty) { activeEditor = .realDebrid }
-                sourceRow(title: "AllDebrid", configured: !sourcesStore.allDebridKey.isEmpty) { activeEditor = .allDebrid }
-                sourceRow(title: "Premiumize", configured: !sourcesStore.premiumizeKey.isEmpty) { activeEditor = .premiumize }
-                sourceRow(title: "Easynews", configured: !sourcesStore.easynewsUser.isEmpty) { activeEditor = .easynews }
+                sourceRow(title: "TorBox", configured: !sourcesStore.torboxKey.isEmpty, editor: .torbox)
+                sourceRow(title: "Real-Debrid", configured: !sourcesStore.realDebridKey.isEmpty, editor: .realDebrid)
+                sourceRow(title: "AllDebrid", configured: !sourcesStore.allDebridKey.isEmpty, editor: .allDebrid)
+                sourceRow(title: "Premiumize", configured: !sourcesStore.premiumizeKey.isEmpty, editor: .premiumize)
+                sourceRow(title: "Easynews", configured: !sourcesStore.easynewsUser.isEmpty, editor: .easynews)
 
                 MHSectionHeader(title: "Your media servers")
 
@@ -49,9 +50,9 @@ struct StreamingSourcesView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
 
-                sourceRow(title: "Plex", configured: !sourcesStore.plexURL.isEmpty) { activeEditor = .plex }
-                sourceRow(title: "Jellyfin or Emby", configured: !sourcesStore.jellyfinURL.isEmpty) { activeEditor = .jellyfin }
-                sourceRow(title: "WebDAV folder", configured: !sourcesStore.webdavURL.isEmpty) { activeEditor = .webdav }
+                sourceRow(title: "Plex", configured: !sourcesStore.plexURL.isEmpty, editor: .plex)
+                sourceRow(title: "Jellyfin or Emby", configured: !sourcesStore.jellyfinURL.isEmpty, editor: .jellyfin)
+                sourceRow(title: "WebDAV folder", configured: !sourcesStore.webdavURL.isEmpty, editor: .webdav)
 
                 MHSectionHeader(title: "Add-ons")
 
@@ -198,17 +199,20 @@ struct StreamingSourcesView: View {
         }
     }
 
-    private func sourceRow(title: String, configured: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func sourceRow(title: String, configured: Bool, editor: SourceEditor) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+        Button {
+            withAnimation { openEditor = openEditor == editor ? nil : editor }
+        } label: {
             HStack {
                 Text(tr(title))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white)
                 Spacer()
-                Text(configured ? "Configured" : "Not set up")
+                Text(tr(configured ? "Key added" : "Not set up"))
                     .font(.subheadline)
                     .foregroundStyle(configured ? theme.accent : .secondary)
-                Image(systemName: "chevron.right")
+                Image(systemName: openEditor == editor ? "chevron.down" : "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -217,6 +221,45 @@ struct StreamingSourcesView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(MHFlatButtonStyle())
+
+        if openEditor == editor {
+            SourceFields(editor: editor)
+                .padding(.leading, 24)
+                .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.4)).frame(width: 3) }
+        }
+        }
+    }
+}
+
+/// Invulvelden die onder de gekozen bron openklappen.
+struct SourceFields: View {
+    let editor: StreamingSourcesView.SourceEditor
+    @EnvironmentObject var sourcesStore: StreamingSourcesStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch editor {
+            case .torbox: secret("API key", $sourcesStore.torboxKey)
+            case .realDebrid: secret("API key", $sourcesStore.realDebridKey)
+            case .allDebrid: secret("API key", $sourcesStore.allDebridKey)
+            case .premiumize: secret("API key", $sourcesStore.premiumizeKey)
+            case .easynews:
+                plain("Username", $sourcesStore.easynewsUser)
+                secret("Password", $sourcesStore.easynewsPass)
+            case .plex: plain("http://192.168.1.20:32400", $sourcesStore.plexURL)
+            case .jellyfin: plain("http://192.168.1.20:8096", $sourcesStore.jellyfinURL)
+            case .webdav: plain("https://...", $sourcesStore.webdavURL)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func plain(_ hint: String, _ text: Binding<String>) -> some View {
+        TextField(hint, text: text).autocorrectionDisabled().textInputAutocapitalization(.never)
+    }
+
+    private func secret(_ hint: String, _ text: Binding<String>) -> some View {
+        SecureField(hint, text: text)
     }
 }
 

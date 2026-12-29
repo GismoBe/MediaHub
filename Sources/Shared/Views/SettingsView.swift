@@ -861,7 +861,7 @@ struct SubtitlesSettingsView: View {
                                     .padding(.horizontal, 16)
                             }
 
-                            Text(tr("How the subtitles MediaHub shows look on this profile. Subtitles built into a video file are drawn by the player, so these settings do not change those."))
+                            Text(tr("How the subtitles MediaHub shows look on this profile. These settings apply to all text subtitles in the MediaHub player."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -872,43 +872,6 @@ struct SubtitlesSettingsView: View {
                         optionCard(title: "Background", items: backgrounds, selection: $selectedBackground)
                         optionCard(title: "Position", items: positions, selection: $selectedPosition)
 
-                        VStack(alignment: .leading, spacing: 12) {
-                            sectionHeader("OPENSUBTITLES ACCOUNT")
-
-                            Text(tr("Optional. An account raises the daily download limit."))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-
-                            VStack(spacing: 12) {
-                                TextField(tr("Username"), text: $openSubUsername)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .padding(14)
-                                    .background(Color.white.opacity(0.06))
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .foregroundStyle(.white)
-
-                                SecureField("Password", text: $openSubPassword)
-                                    .padding(14)
-                                    .background(Color.white.opacity(0.06))
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .foregroundStyle(.white)
-
-                                Button {
-                                    showSavedToast = true
-                                } label: {
-                                    Text(showSavedToast ? "Saved" : "Sign in")
-                                        .font(.headline)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(Color.white.opacity(0.08))
-                                        .foregroundStyle(.white)
-                                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                                }
-                                .buttonStyle(MHFlatButtonStyle())
-                                .mhDisableNativeFocusEffect()
-                            }
-                        }
                     }
                 }
                 .padding(tvOSPadding)
@@ -931,7 +894,7 @@ struct SubtitlesSettingsView: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(tr(title))
-            .font(.caption.weight(.semibold))
+            .font(.title3.weight(.heavy).italic())
             .foregroundStyle(.secondary)
             .tracking(0.8)
     }

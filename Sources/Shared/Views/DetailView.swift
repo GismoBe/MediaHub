@@ -8,6 +8,7 @@ struct MediaDetailView: View {
     @StateObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
+    @State private var activeQuality = ""
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -297,8 +298,10 @@ struct MediaDetailView: View {
                                             .buttonStyle(MHFlatButtonStyle())
                                         }
                                     }
-                                    .padding(.vertical, 8)
+                                    .padding(.vertical, 20)
+                                    .padding(.horizontal, 20)
                                 }
+                                .scrollClipDisabled()
                             }
                         }
 
@@ -476,7 +479,9 @@ struct MediaDetailView: View {
                     imdbId: item.id,
                     preferredLanguage: subtitlesLanguage
                 )
-                if let firstSub = subtitles.first {
+                // Alleen automatisch kiezen als de taal klopt met je instelling
+                if let code = OpenSubtitlesService.languageCode(for: subtitlesLanguage),
+                   let firstSub = subtitles.first(where: { $0.lang == code }) {
                     selectedSubtitleURL = URL(string: firstSub.url)
                 }
             }
@@ -488,7 +493,9 @@ struct MediaDetailView: View {
                 AetherEnginePlayerView(
                     url: url,
                     title: activeStreamTitle,
-                    subtitleURL: selectedSubtitleURL
+                    subtitleURL: selectedSubtitleURL,
+                    subtitles: subtitles,
+                    quality: activeQuality
                 )
             }
         }
@@ -545,6 +552,7 @@ struct MediaDetailView: View {
         }
         let finalURLString = downloadManager.localFileURL(for: urlString)?.absoluteString ?? urlString
         activeStreamTitle = title
+        activeQuality = fetchedStreams.first { $0.url == urlString }?.quality ?? ""
         PlayerRouter.play(
             urlString: finalURLString,
             title: title,
@@ -571,17 +579,20 @@ struct MHChipButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(tr(title))
+            HStack(spacing: 8) {
+                if isSelected { Image(systemName: "checkmark") }
+                Text(tr(title))
+            }
                 .font(.subheadline.weight(isSelected ? .bold : .semibold))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
-                .background(isSelected ? accent : Color.white.opacity(isFocused ? 0.2 : 0.08))
-                .foregroundStyle(isSelected ? .black : .white)
-                .clipShape(Capsule())
+                .background(isFocused ? Color.white : (isSelected ? accent : Color.white.opacity(0.14)))
+                .foregroundStyle(isFocused || isSelected ? .black : .white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: 10)
                         .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2)
                 )
                 .scaleEffect(isFocused ? 1.04 : 1.0)

@@ -67,6 +67,11 @@ struct ContentView: View {
                     menuButton(3, "My List", "bookmark")
                     menuButton(4, "Settings", "gearshape")
                     Spacer()
+                    Button { tab = 5 } label: {
+                        MHMenuLabel(title: "\(UserDefaults.standard.string(forKey: "profileEmoji_\(hubStore.activeProfile.id)") ?? "👤")  \(hubStore.activeProfile.name)",
+                                    icon: "chevron.down", isSelected: tab == 5)
+                    }
+                    .buttonStyle(MHFlatButtonStyle())
                 }
                 .padding(.horizontal, 40)
                 .padding(.vertical, 16)
@@ -78,6 +83,7 @@ struct ContentView: View {
                     case 2: BrowseView(cinemeta: cinemeta)
                     case 3: MyListView(cinemeta: cinemeta)
                     case 4: SettingsView()
+                    case 5: SwitchProfileView()
                     default: DiscoverView(cinemeta: cinemeta)
                     }
                 }
