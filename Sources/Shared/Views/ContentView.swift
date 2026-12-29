@@ -167,6 +167,7 @@ enum MediaFilterHelper {
         hideTalkNewsReality: Bool,
         hiddenLanguagesRaw: String
     ) -> [MediaItem] {
+        let isKidsProfile = isKidsProfile || UserDefaults.standard.bool(forKey: "kidsModeDefault")
         let hiddenLangs = Set(
             hiddenLanguagesRaw
                 .split(separator: ",")
@@ -230,6 +231,7 @@ struct DiscoverView: View {
     @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
     @AppStorage("rotateHomeBanner") private var rotateHomeBanner: Bool = true
     @State private var heroIndex = 0
+    @AppStorage("kidsModeDefault") private var kidsModeDefault = false
     @State private var comingSoon: [MediaItem] = []
     @State private var badges: [String: String] = [:]
     @State private var becauseYouWatched: [MediaItem] = []
@@ -288,14 +290,19 @@ struct DiscoverView: View {
                         #else
                         if !heroItems.isEmpty {
                             let safeIndex = min(heroIndex, heroItems.count - 1)
-                            HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 540)
+                            HeroBannerView(item: heroItems[safeIndex], cinemeta: cinemeta, theme: theme, height: 700)
                                 .id(heroItems[safeIndex].id)
                                 .transition(.opacity)
-                                .onReceive(bannerTimer) { _ in
-                                    guard rotateHomeBanner, heroItems.count > 1 else { return }
-                                    withAnimation(.easeInOut(duration: 0.45)) {
-                                        heroIndex = (heroIndex + 1) % heroItems.count
+                                .padding(.horizontal, -80)
+                                .overlay(alignment: .bottomTrailing) {
+                                    HStack(spacing: 10) {
+                                        ForEach(0..<heroItems.count, id: \.self) { n in
+                                            Capsule()
+                                                .fill(Color.white.opacity(n == safeIndex ? 1 : 0.35))
+                                                .frame(width: n == safeIndex ? 34 : 12, height: 12)
+                                        }
                                     }
+                                    .padding(30)
                                 }
                         }
                         #endif
@@ -309,7 +316,7 @@ struct DiscoverView: View {
                             )
                         }
 
-                        if !comingSoon.isEmpty && !hubStore.activeProfile.isKids {
+                        if !comingSoon.isEmpty && !hubStore.activeProfile.isKids && !kidsModeDefault {
                             PosterRow(title: "COMING SOON", subtitle: "New films",
                                       items: comingSoon, cinemeta: cinemeta, badges: badges)
                         }
@@ -337,6 +344,15 @@ struct DiscoverView: View {
             }
 
         }
+        #if os(tvOS)
+        .task(id: "\(heroIndex)-\(rotateHomeBanner)") {
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, rotateHomeBanner, heroItems.count > 1 else { return }
+            withAnimation(.easeInOut(duration: 0.6)) {
+                heroIndex = (heroIndex + 1) % heroItems.count
+            }
+        }
+        #endif
         .task {
             let result = await HomeFeedService.comingSoon()
             comingSoon = result.items
@@ -392,6 +408,14 @@ struct HeroBannerView: View {
 
     private let bgColor = Color(hex: "#0B1017")
 
+    #if os(tvOS)
+    private let heroTitleSize: CGFloat = 68
+    private let heroInset: CGFloat = 120
+    #else
+    private let heroTitleSize: CGFloat = 32
+    private let heroInset: CGFloat = 20
+    #endif
+
     private var trailerURL: URL? {
         if let source = item.trailers?.first?.source, !source.isEmpty {
             return URL(string: "https://www.youtube.com/watch?v=\(source)")
@@ -411,11 +435,15 @@ struct HeroBannerView: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .clipped()
-            .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+            .overlay(LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.4), .clear],
+                                    startPoint: .leading, endPoint: .center))
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                         .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
 
             VStack(alignment: .leading, spacing: 10) {
-                Text(item.name)
-                    .font(.largeTitle.bold())
+                Text(item.name.uppercased())
+                    .font(.system(size: heroTitleSize, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
 
@@ -440,10 +468,10 @@ struct HeroBannerView: View {
 
                 if let desc = item.description, !desc.isEmpty {
                     Text(desc)
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(2)
-                        .frame(maxWidth: 720, alignment: .leading)
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(3)
+                        .frame(maxWidth: 850, alignment: .leading)
                 }
 
                 HStack(spacing: 14) {
@@ -483,8 +511,8 @@ struct HeroBannerView: View {
                 }
                 .padding(.top, 4)
             }
-            .padding(.horizontal, 40)
-            .padding(.bottom, 28)
+            .padding(.horizontal, heroInset)
+            .padding(.bottom, 60)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
@@ -524,20 +552,24 @@ struct MHPillLabel: View {
     let accent: Color
     var isFocused: Bool = false
 
+    @Environment(\.isFocused) private var buttonFocused
+
+    private var focused: Bool { isFocused || buttonFocused }
+
     var body: some View {
         Label(title, systemImage: icon)
             .font(.subheadline.bold())
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
-            .background(isFocused ? Color.white : (isPrimary ? accent : Color.white.opacity(0.16)))
-            .foregroundStyle(isFocused || isPrimary ? .black : .white)
+            .background(focused ? Color.white : (isPrimary ? accent : Color.white.opacity(0.16)))
+            .foregroundStyle(focused || isPrimary ? .black : .white)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2.5)
+                    .stroke(focused ? Color.white : Color.clear, lineWidth: 2.5)
             )
-            .scaleEffect(isFocused ? 1.05 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: isFocused)
+            .scaleEffect(focused ? 1.05 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: focused)
     }
 }
 

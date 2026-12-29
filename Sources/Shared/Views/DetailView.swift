@@ -7,6 +7,7 @@ struct MediaDetailView: View {
     @EnvironmentObject var sourcesStore: StreamingSourcesStore
     @StateObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) var openURL
+    @State private var showTrailerHelp = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -81,6 +82,15 @@ struct MediaDetailView: View {
     }
 
     var body: some View {
+        detailContent
+            .alert("Trailer kan niet openen", isPresented: $showTrailerHelp) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Installeer de YouTube-app op je Apple TV.")
+            }
+    }
+
+    private var detailContent: some View {
         ZStack {
             MHBackground()
 
@@ -95,7 +105,9 @@ struct MediaDetailView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: heroHeight)
                         .clipped()
-                        .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+                        .overlay(LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.45), .clear],
+                                            startPoint: .leading, endPoint: .trailing))
+            .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
 
                         VStack(alignment: .leading, spacing: 10) {
                             Text(current.name.uppercased())
@@ -191,7 +203,11 @@ struct MediaDetailView: View {
 
                                 if let tURL = trailerURL {
                                     Button {
-                                        openURL(tURL)
+                                        // Apple TV heeft geen browser: open de YouTube-app
+                                        let link = tURL.absoluteString.replacingOccurrences(of: "https://", with: "youtube://")
+                                        openURL(URL(string: link) ?? tURL) { opened in
+                                            if !opened { showTrailerHelp = true }
+                                        }
                                     } label: {
                                         MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
                                     }
@@ -576,17 +592,27 @@ private struct MHStreamCard: View {
     let onPlay: () -> Void
     @FocusState private var isFocused: Bool
 
+    private var cardSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 470, height: 230)
+        #else
+        CGSize(width: 310, height: 150)
+        #endif
+    }
+
     var body: some View {
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(source.quality)
-                        .font(.headline.bold())
+                        .font(.title3.bold())
+                        .fixedSize()
                         .foregroundStyle(.white)
 
                     if let fileSize = source.fileSize, !fileSize.isEmpty {
                         Text(fileSize)
                             .font(.caption.weight(.semibold))
+                            .fixedSize()
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Color.white.opacity(0.12))
@@ -599,6 +625,7 @@ private struct MHStreamCard: View {
                     if source.isBest {
                         Text("BEST")
                             .font(.caption2.bold())
+                            .fixedSize()
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(theme.accent)
@@ -610,7 +637,7 @@ private struct MHStreamCard: View {
                 Text(source.filename)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.8))
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
 
                 Spacer(minLength: 4)
@@ -625,9 +652,9 @@ private struct MHStreamCard: View {
                         .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.6))
                 }
             }
-            .padding(16)
-            .frame(width: 310, height: 140, alignment: .topLeading)
-            .background(Color.white.opacity(isFocused ? 0.14 : 0.07))
+            .padding(22)
+            .frame(width: cardSize.width, height: cardSize.height, alignment: .topLeading)
+            .background(Color.black.opacity(isFocused ? 0.75 : 0.4))
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .overlay(
                 RoundedRectangle(cornerRadius: 16)

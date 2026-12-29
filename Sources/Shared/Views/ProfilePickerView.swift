@@ -60,20 +60,7 @@ struct ProfilePickerView: View {
 
     var body: some View {
         ZStack {
-            bgColor.ignoresSafeArea()
-
-            MHBundleImage(name: "mh_welcome_bg")
-                .scaledToFill()
-                .ignoresSafeArea()
-                .opacity(0.35)
-                .overlay(
-                    LinearGradient(
-                        colors: [bgColor.opacity(0.55), bgColor.opacity(0.82), bgColor],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea()
-                )
+            MHBackground()
 
             if let name = welcomeName {
                 VStack(spacing: 20) {
@@ -95,11 +82,13 @@ struct ProfilePickerView: View {
                     VStack(spacing: 12) {
                         MHBundleImage(name: "mh_logo_header")
                             .scaledToFit()
-                            .frame(height: 54)
+                            .contrast(1.25)
+                            .blendMode(.screen)
+                            .frame(height: 80)
 
                         Text(isEditing ? "Edit profiles" : "Who's watching?")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .font(.title.weight(.heavy))
+                            .foregroundStyle(.white)
                     }
 
                     #if os(tvOS)

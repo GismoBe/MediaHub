@@ -554,8 +554,8 @@ struct PreferencesView: View {
                         MHToggleRow(title: "Rotate the Home banner", isOn: $rotateHomeBanner, accent: theme.accent)
 
                         MHToggleRow(
-                            title: "Play trailers",
-                            subtitle: "Speelt rustig een trailer achter de Home-banner.",
+                            title: "Trailer button",
+                            subtitle: "Toont een trailerknop op de Home-banner (opent YouTube).",
                             isOn: $playTrailers,
                             accent: theme.accent
                         )
@@ -575,20 +575,6 @@ struct PreferencesView: View {
                         )
                     }
 
-                    MHSectionHeader(title: "Ondertiteling")
-
-                    HStack(spacing: 12) {
-                        ForEach(languages, id: \.self) { lang in
-                            MHChipButton(
-                                title: lang,
-                                isSelected: subtitlesLanguage == lang,
-                                accent: theme.accent
-                            ) {
-                                subtitlesLanguage = lang
-                            }
-                        }
-                        Spacer()
-                    }
                 }
                 .padding(tvOSPadding)
             }
