@@ -20,11 +20,23 @@ enum OpenSubtitlesService {
     /// Zet de leesbare taalnaam uit Settings om naar de 3-letterige OpenSubtitles-taalcode.
     static func languageCode(for setting: String) -> String? {
         switch setting {
-        case "Nederlands": return "dut"
+        case "Nederlands", "Dutch": return "dut"
         case "English":    return "eng"
-        case "Français":   return "fre"
-        case "Deutsch":    return "ger"
-        case "Español":    return "spa"
+        case "Français", "French":   return "fre"
+        case "Deutsch", "German":    return "ger"
+        case "Español", "Spanish":    return "spa"
+        case "Italian": return "ita"
+        case "Portuguese": return "por"
+        case "Portuguese (Brazil)": return "pob"
+        case "Polish": return "pol"
+        case "Swedish": return "swe"
+        case "Turkish": return "tur"
+        case "Russian": return "rus"
+        case "Arabic": return "ara"
+        case "Hindi": return "hin"
+        case "Japanese": return "jpn"
+        case "Korean": return "kor"
+        case "Chinese (Simplified)": return "chi"
         default:           return nil
         }
     }
@@ -51,7 +63,9 @@ enum OpenSubtitlesService {
                 return matching.isEmpty ? Array(tracks.prefix(5)) : Array(matching.prefix(10))
             }
 
-            return Array(tracks.prefix(10))
+            // Zonder voorkeur: Nederlands, Engels en Frans eerst
+            let order = ["dut": 0, "eng": 1, "fre": 2]
+            return Array(tracks.sorted { order[$0.lang, default: 9] < order[$1.lang, default: 9] }.prefix(10))
         } catch {
             print("OpenSubtitles error: \(error)")
             return []
