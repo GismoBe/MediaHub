@@ -26,12 +26,17 @@ enum OpenSubtitlesAccount {
          kSecAttrAccount as String: key]
     }
 
+    /// Vul hier eenmalig de API-sleutel van je app in (opensubtitles.com → API consumers).
+    static let appKey = ""
+
+    static var apiKey: String { appKey.isEmpty ? read("apiKey") : appKey }
+
     static var isSignedIn: Bool { !read("token").isEmpty }
 
     private static func request(_ path: String, body: [String: Any]? = nil) async -> [String: Any]? {
         guard let url = URL(string: "https://api.opensubtitles.com/api/v1/" + path) else { return nil }
         var request = URLRequest(url: url)
-        request.setValue(read("apiKey"), forHTTPHeaderField: "Api-Key")
+        request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
         request.setValue("MediaHub v1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let token = read("token")

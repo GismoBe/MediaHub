@@ -62,7 +62,7 @@ enum StreamFetcherService {
         store: StreamingSourcesStore
     ) async -> [FetchedStream] {
         // 1. Eigen mediaservers (Plex / Jellyfin / WebDAV) komen altijd bovenaan
-        let serverStreams = title.isEmpty ? [] : await MediaServerService.fetchOwnServerStreams(title: title, store: store)
+        let serverStreams = title.isEmpty ? [] : await MediaServerService.fetchOwnServerStreams(title: title, season: season, episode: episode, store: store)
 
         let activeAddons = (store.builtInAddons + store.customAddons)
             .filter { $0.isEnabled && $0.id != "opensubtitles" && $0.id != "mediafusion" }
