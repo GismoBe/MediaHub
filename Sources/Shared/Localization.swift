@@ -53,8 +53,8 @@ private let mhTranslations: [String: (en: String, nl: String)] = {
     Streaming sources|Streamingbronnen
     Connected accounts|Gekoppelde accounts
     Link devices|Apparaten koppelen
-    Watching|Kijken
-    Sources and accounts|Bronnen en accounts
+    WATCHING|KIJKEN
+    SOURCES AND ACCOUNTS|BRONNEN EN ACCOUNTS
     What to show|Wat tonen
     Hide anime|Anime verbergen
     Hide Indian cinema|Indiase films verbergen
