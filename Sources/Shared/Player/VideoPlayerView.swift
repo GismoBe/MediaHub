@@ -12,6 +12,12 @@ enum VideoPlayerType: String, CaseIterable, Identifiable {
 }
 
 enum PlayerRouter {
+    private static func encode(_ value: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
     static func play(
         urlString: String,
         title: String,
@@ -27,8 +33,8 @@ enum PlayerRouter {
 
         switch engine {
         case .infuse:
-            if let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-               let infuseURL = URL(string: "infuse://x-callback-url/play?url=\(encoded)") {
+            let encoded = encode(urlString)
+            if let infuseURL = URL(string: "infuse://x-callback-url/play?url=\(encoded)") {
                 openURL(infuseURL) { accepted in
                     if !accepted {
                         onExternalUnavailable("Infuse is niet geïnstalleerd op dit apparaat.")
@@ -36,8 +42,8 @@ enum PlayerRouter {
                 }
             }
         case .vlc:
-            if let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-               let vlcURL = URL(string: "vlc-x-callback://x-callback-url/stream?url=\(encoded)") {
+            let encoded = encode(urlString)
+            if let vlcURL = URL(string: "vlc-x-callback://x-callback-url/stream?url=\(encoded)") {
                 openURL(vlcURL) { accepted in
                     if !accepted {
                         onExternalUnavailable("VLC is niet geïnstalleerd op dit apparaat.")
@@ -54,9 +60,16 @@ enum PlayerRouter {
                 }
             }
         case .native:
-            openURL(streamURL) { accepted in
+            // Native Player: nativeplayer://x-callback-url/play?url=...&filename=...
+            var link = "nativeplayer://x-callback-url/play?url=\(encode(urlString))"
+            link += "&filename=\(encode(title))"
+            guard let nativeURL = URL(string: link) else {
+                onExternalUnavailable("Ongeldige stream-URL.")
+                return
+            }
+            openURL(nativeURL) { accepted in
                 if !accepted {
-                    onExternalUnavailable("Native speler kon de stream niet openen.")
+                    onExternalUnavailable("Native Player is niet geïnstalleerd op dit apparaat.")
                 }
             }
         case .aetherEngine:
