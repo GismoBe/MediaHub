@@ -1,5 +1,5 @@
 import SwiftUI
-import AVKit
+import AetherEngine
 
 enum VideoPlayerType: String, CaseIterable, Identifiable {
     case aetherEngine = "AetherEngine (In-app)"
@@ -78,7 +78,7 @@ enum PlayerRouter {
     }
 }
 
-private struct SubtitleCue {
+private struct MHCue {
     let start: TimeInterval
     let end: TimeInterval
     let text: String
@@ -98,18 +98,22 @@ struct AetherEnginePlayerView: View {
     @AppStorage("subtitleBackground") private var selectedBackground: String = "None"
     @AppStorage("subtitlePosition") private var selectedPosition: String = "Normal"
 
-    @State private var player: AVPlayer?
-    @State private var subtitleCues: [SubtitleCue] = []
+    @State private var engine: AetherEngine?
+    @State private var failure: String?
+    @State private var subtitleCues: [MHCue] = []
     @State private var currentSubtitleText: String = ""
-    @State private var timeObserver: Any?
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let player {
-                VideoPlayer(player: player)
+            if let engine {
+                AetherPlayerSurface(engine: engine)
                     .ignoresSafeArea()
+                MHPlayerControls(engine: engine, clock: engine.clock, title: title,
+                                 onTime: showSubtitle, onClose: close)
+            } else if let failure {
+                Text(failure).foregroundStyle(.white).padding(40)
             } else {
                 ProgressView("Stream laden...")
                     .tint(.white)
@@ -135,63 +139,35 @@ struct AetherEnginePlayerView: View {
                 .allowsHitTesting(false)
             }
 
-            // Sluitknop linksboven
-            VStack {
-                HStack {
-                    Button {
-                        cleanup()
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.left")
-                            Text("Sluiten")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(MHFlatButtonStyle())
-                    .padding(.leading, 16)
-                    .padding(.top, 12)
-
-                    Spacer()
-                }
-                Spacer()
-            }
         }
-        .onAppear {
-            let avPlayer = AVPlayer(url: url)
-            self.player = avPlayer
-            avPlayer.play()
+        .task { await start() }
+        .onDisappear { engine?.stop() }
+    }
 
-            if subtitlesEnabled, let subURL = subtitleURL {
-                Task { await loadSubtitles(from: subURL) }
-            }
-
-            let interval = CMTime(seconds: 0.25, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
-            timeObserver = avPlayer.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
-                let seconds = time.seconds
-                if let match = subtitleCues.first(where: { seconds >= $0.start && seconds <= $0.end }) {
-                    currentSubtitleText = match.text
-                } else {
-                    currentSubtitleText = ""
-                }
-            }
+    private func start() async {
+        if subtitlesEnabled, let subURL = subtitleURL {
+            Task { await loadSubtitles(from: subURL) }
         }
-        .onDisappear {
-            cleanup()
+        do {
+            let newEngine = try AetherEngine()
+            engine = newEngine
+            try await newEngine.load(url: url)
+            newEngine.play()
+        } catch is CancellationError {
+        } catch {
+            engine?.stop()
+            engine = nil
+            failure = "Afspelen mislukt: \(error.localizedDescription)"
         }
     }
 
-    private func cleanup() {
-        if let observer = timeObserver {
-            player?.removeTimeObserver(observer)
-            timeObserver = nil
-        }
-        player?.pause()
-        player = nil
+    private func showSubtitle(at seconds: Double) {
+        currentSubtitleText = subtitleCues.first { seconds >= $0.start && seconds <= $0.end }?.text ?? ""
+    }
+
+    private func close() {
+        engine?.stop()
+        dismiss()
     }
 
     private func loadSubtitles(from url: URL) async {
@@ -207,10 +183,10 @@ struct AetherEnginePlayerView: View {
     }
 
     /// Simpele parser voor SRT en VTT bestanden.
-    private func parseSubtitles(_ content: String) -> [SubtitleCue] {
+    private func parseSubtitles(_ content: String) -> [MHCue] {
         let normalized = content.replacingOccurrences(of: "\r\n", with: "\n")
         let blocks = normalized.components(separatedBy: "\n\n")
-        var result: [SubtitleCue] = []
+        var result: [MHCue] = []
 
         for block in blocks {
             let lines = block.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -226,7 +202,7 @@ struct AetherEnginePlayerView: View {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
             if !cleanText.isEmpty {
-                result.append(SubtitleCue(start: start, end: end, text: cleanText))
+                result.append(MHCue(start: start, end: end, text: cleanText))
             }
         }
         return result
@@ -305,5 +281,118 @@ struct AetherEnginePlayerView: View {
         case "Highest": return 165
         default: return 78
         }
+    }
+}
+
+/// Bediening boven het beeld: de engine levert zelf geen knoppen.
+private struct MHPlayerControls: View {
+    @ObservedObject var engine: AetherEngine
+    @ObservedObject var clock: PlaybackClock
+    let title: String
+    let onTime: (Double) -> Void
+    let onClose: () -> Void
+
+    @State private var visible = true
+    @State private var showAudio = false
+    @State private var activity = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Vangt de afstandsbediening of aanraking op
+            Button {
+                engine.togglePlayPause()
+                wake()
+            } label: {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(MHFlatButtonStyle())
+            .disabled(showAudio)
+            #if os(tvOS)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: skip(-10)
+                case .right: skip(10)
+                case .down: showAudio = engine.audioTracks.count > 1; wake()
+                default: wake()
+                }
+            }
+            #endif
+
+            if visible || showAudio || engine.state == .paused {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(title).font(.headline).lineLimit(1)
+                    ProgressView(value: min(max(clock.currentTime, 0), max(engine.duration, 1)),
+                                 total: max(engine.duration, 1))
+                        .tint(.white)
+                    HStack(spacing: 24) {
+                        Image(systemName: engine.state == .paused ? "play.fill" : "pause.fill")
+                        Text(timeText(clock.currentTime))
+                        Spacer()
+                        Text(timeText(engine.duration))
+                    }
+                    .font(.caption.monospacedDigit())
+
+                    #if !os(tvOS)
+                    HStack(spacing: 30) {
+                        Button("Sluiten") { onClose() }
+                        Button("-10 s") { skip(-10) }
+                        Button("+10 s") { skip(10) }
+                        if engine.audioTracks.count > 1 { Button("Audio") { showAudio.toggle() } }
+                    }
+                    #endif
+
+                    if showAudio {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 16) {
+                                ForEach(engine.audioTracks) { track in
+                                    Button {
+                                        engine.selectAudioTrack(index: track.id)
+                                        showAudio = false
+                                        wake()
+                                    } label: {
+                                        MHPillLabel(title: track.name, icon: "speaker.wave.2.fill",
+                                                    isPrimary: false, accent: .white)
+                                    }
+                                    .buttonStyle(MHFlatButtonStyle())
+                                }
+                            }
+                            .padding(16)
+                        }
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(40)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                           startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .ignoresSafeArea()
+        #if os(tvOS)
+        .onPlayPauseCommand { engine.togglePlayPause(); wake() }
+        .onExitCommand {
+            if showAudio { showAudio = false } else { onClose() }
+        }
+        #endif
+        .onChange(of: clock.sourceTime) { _, time in onTime(time) }
+        .task(id: activity) {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { visible = false }
+        }
+    }
+
+    private func wake() {
+        visible = true
+        activity += 1
+    }
+
+    private func skip(_ seconds: Double) {
+        wake()
+        let target = max(0, clock.currentTime + seconds)
+        Task { await engine.seek(to: target) }
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        let t = Int(max(0, seconds.isFinite ? seconds : 0))
+        return String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
     }
 }
