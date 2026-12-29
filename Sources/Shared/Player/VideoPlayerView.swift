@@ -89,6 +89,11 @@ struct AetherEnginePlayerView: View {
     let url: URL
     let title: String
     var subtitleURL: URL? = nil
+    var subtitles: [SubtitleTrack] = []
+    var quality = ""
+
+    @State private var choice = ""          // "", "ext:<url>" of "emb:<nummer>"
+    @State private var showIntro = true
 
     @Environment(\.dismiss) var dismiss
     @AppStorage("useOpenSubtitlesAddon") private var subtitlesEnabled: Bool = true
@@ -111,6 +116,7 @@ struct AetherEnginePlayerView: View {
                 AetherPlayerSurface(engine: engine)
                     .ignoresSafeArea()
                 MHPlayerControls(engine: engine, clock: engine.clock, title: title,
+                                 subtitles: subtitles, choice: choice, onChoose: choose,
                                  onTime: showSubtitle, onClose: close)
             } else if let failure {
                 Text(failure).foregroundStyle(.white).padding(40)
@@ -121,11 +127,11 @@ struct AetherEnginePlayerView: View {
             }
 
             // Ondertitel-overlay met live stijlinstellingen
-            if subtitlesEnabled && !currentSubtitleText.isEmpty {
+            if !currentSubtitleText.isEmpty {
                 VStack {
                     Spacer()
                     Text(currentSubtitleText)
-                        .font(.system(size: subtitleFontSize, weight: .semibold))
+                        .font(.system(size: subtitleFontSize * tvScale, weight: .semibold))
                         .foregroundStyle(subtitleColor)
                         .multilineTextAlignment(.center)
                         .shadow(color: .black.opacity(subtitleOutlineOpacity), radius: subtitleOutlineRadius)
@@ -139,20 +145,48 @@ struct AetherEnginePlayerView: View {
                 .allowsHitTesting(false)
             }
 
+            // "Nu te zien"-scherm tot het beeld er is
+            if showIntro && failure == nil {
+                ZStack {
+                    MHBackground()
+                    VStack(spacing: 18) {
+                        Text(tr("NOW SHOWING"))
+                            .font(.caption.weight(.heavy))
+                            .tracking(8)
+                        Text(title)
+                            .font(.largeTitle.weight(.heavy))
+                            .multilineTextAlignment(.center)
+                        if !quality.isEmpty {
+                            Text(quality).font(.headline.weight(.heavy))
+                        }
+                        ProgressView().tint(.white)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(60)
+                }
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
         }
         .task { await start() }
         .onDisappear { engine?.stop() }
     }
 
+    #if os(tvOS)
+    private let tvScale: CGFloat = 2.2   // leesbaar vanaf de zetel
+    #else
+    private let tvScale: CGFloat = 1
+    #endif
+
     private func start() async {
-        if subtitlesEnabled, let subURL = subtitleURL {
-            Task { await loadSubtitles(from: subURL) }
-        }
+        if subtitlesEnabled, let subURL = subtitleURL { choose("ext:" + subURL.absoluteString) }
         do {
             let newEngine = try AetherEngine()
             engine = newEngine
             try await newEngine.load(url: url)
             newEngine.play()
+            try await Task.sleep(for: .seconds(1.5))
+            withAnimation(.easeOut(duration: 0.4)) { showIntro = false }
         } catch is CancellationError {
         } catch {
             engine?.stop()
@@ -161,8 +195,32 @@ struct AetherEnginePlayerView: View {
         }
     }
 
+    private func choose(_ value: String) {
+        choice = value
+        currentSubtitleText = ""
+        subtitleCues = []
+        engine?.clearSubtitle()
+        if value.hasPrefix("ext:"), let link = URL(string: String(value.dropFirst(4))) {
+            Task { await loadSubtitles(from: link) }
+        } else if value.hasPrefix("emb:"), let id = Int(value.dropFirst(4)) {
+            engine?.selectSubtitleTrack(index: id)
+        }
+    }
+
     private func showSubtitle(at seconds: Double) {
-        currentSubtitleText = subtitleCues.first { seconds >= $0.start && seconds <= $0.end }?.text ?? ""
+        guard choice.hasPrefix("emb:") else {
+            currentSubtitleText = subtitleCues.first { seconds >= $0.start && seconds <= $0.end }?.text ?? ""
+            return
+        }
+        // Ondertitels uit het videobestand zelf (alleen tekst, geen plaatjes)
+        let cues = engine?.subtitleCues.filter { seconds >= $0.startTime && seconds <= $0.endTime } ?? []
+        currentSubtitleText = cues.compactMap { cue -> String? in
+            switch cue.body {
+            case .text(let text): return text
+            case .richText(let runs): return runs.map(\.text).joined()
+            case .image: return nil
+            }
+        }.joined(separator: "\n")
     }
 
     private func close() {
@@ -289,6 +347,9 @@ private struct MHPlayerControls: View {
     @ObservedObject var engine: AetherEngine
     @ObservedObject var clock: PlaybackClock
     let title: String
+    let subtitles: [SubtitleTrack]
+    let choice: String
+    let onChoose: (String) -> Void
     let onTime: (Double) -> Void
     let onClose: () -> Void
 
@@ -312,7 +373,7 @@ private struct MHPlayerControls: View {
                 switch direction {
                 case .left: skip(-10)
                 case .right: skip(10)
-                case .down: showAudio = engine.audioTracks.count > 1; wake()
+                case .down, .up: showAudio = true; wake()
                 default: wake()
                 }
             }
@@ -337,34 +398,16 @@ private struct MHPlayerControls: View {
                         Button("Sluiten") { onClose() }
                         Button("-10 s") { skip(-10) }
                         Button("+10 s") { skip(10) }
-                        if engine.audioTracks.count > 1 { Button("Audio") { showAudio.toggle() } }
+                        Button("Audio & CC") { showAudio.toggle() }
                     }
                     #endif
-
-                    if showAudio {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 16) {
-                                ForEach(engine.audioTracks) { track in
-                                    Button {
-                                        engine.selectAudioTrack(index: track.id)
-                                        showAudio = false
-                                        wake()
-                                    } label: {
-                                        MHPillLabel(title: track.name, icon: "speaker.wave.2.fill",
-                                                    isPrimary: false, accent: .white)
-                                    }
-                                    .buttonStyle(MHFlatButtonStyle())
-                                }
-                            }
-                            .padding(16)
-                        }
-                    }
                 }
                 .foregroundStyle(.white)
                 .padding(40)
                 .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
                                            startPoint: .top, endPoint: .bottom))
             }
+            if showAudio { panel }
         }
         .ignoresSafeArea()
         #if os(tvOS)
@@ -378,6 +421,43 @@ private struct MHPlayerControls: View {
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { visible = false }
         }
+    }
+
+    private var panel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Audio").font(.headline).padding(.top, 8)
+                ForEach(engine.audioTracks) { track in
+                    row(track.name, selected: engine.activeAudioTrackIndex == track.id) {
+                        engine.selectAudioTrack(index: track.id)
+                    }
+                }
+                Text(tr("Subtitles")).font(.headline).padding(.top, 20)
+                row(tr("Off"), selected: choice.isEmpty) { onChoose("") }
+                ForEach(Array(subtitles.prefix(8).enumerated()), id: \.element.id) { n, sub in
+                    row("\(sub.lang.uppercased()) \(n + 1) (OpenSubtitles)",
+                        selected: choice == "ext:" + sub.url) { onChoose("ext:" + sub.url) }
+                }
+                ForEach(engine.subtitleTracks) { track in
+                    row(track.name, selected: choice == "emb:\(track.id)") { onChoose("emb:\(track.id)") }
+                }
+            }
+            .padding(30)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: 620)
+        .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    }
+
+    private func row(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            MHPillLabel(title: text, icon: selected ? "checkmark.circle.fill" : "circle",
+                        isPrimary: false, accent: .white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(MHFlatButtonStyle())
     }
 
     private func wake() {
