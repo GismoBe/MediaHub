@@ -60,10 +60,10 @@ enum OpenSubtitlesService {
 
             if let targetCode = languageCode(for: preferredLanguage) {
                 let matching = tracks.filter { $0.lang == targetCode || $0.lang.hasPrefix(targetCode.prefix(2)) }
-                return matching.isEmpty ? Array(tracks.prefix(5)) : Array(matching.prefix(10))
+                if !matching.isEmpty { return Array(matching.prefix(6)) }
             }
 
-            // Zonder voorkeur: Nederlands, Engels en Frans eerst
+            // Anders: Nederlands, Engels en Frans eerst
             let order = ["dut": 0, "eng": 1, "fre": 2]
             return Array(tracks.sorted { order[$0.lang, default: 9] < order[$1.lang, default: 9] }.prefix(10))
         } catch {
