@@ -10,6 +10,59 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Choose an episode to see streams|Kies een aflevering om streams te zien
+    When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video.|Als dit aan staat, worden ondertitels opgehaald bij OpenSubtitles en over het beeld getoond.
+    This is how your subtitles will look.|Zo zien je ondertitels eruit.
+    How the subtitles MediaHub shows look on this profile. These settings apply to all text subtitles in the MediaHub player.|Zo zien de ondertitels van MediaHub eruit op dit profiel. Dit geldt voor alle tekstondertitels in de MediaHub-speler.
+    English|Engels
+    Spanish|Spaans
+    French|Frans
+    German|Duits
+    Italian|Italiaans
+    Portuguese|Portugees
+    Portuguese (Brazil)|Portugees (Brazilië)
+    Dutch|Nederlands
+    Polish|Pools
+    Swedish|Zweeds
+    Turkish|Turks
+    Russian|Russisch
+    Arabic|Arabisch
+    Japanese|Japans
+    Korean|Koreaans
+    Chinese (Simplified)|Chinees (vereenvoudigd)
+    Small|Klein
+    Medium small|Iets kleiner
+    Normal|Normaal
+    Large|Groot
+    Larger|Groter
+    Huge|Enorm
+    White|Wit
+    Yellow|Geel
+    Cyan|Cyaan
+    Green|Groen
+    None|Geen
+    Thin|Dun
+    Medium|Gemiddeld
+    Thick|Dik
+    Heavy|Zwaar
+    Solid|Vol
+    Bottom|Onderaan
+    Higher|Hoger
+    Highest|Hoogst
+    Sign in with your opensubtitles.com account.|Log in met je account van opensubtitles.com.
+    Sign in with a code. Nothing to type on the Apple TV.|Log in met een code. Niets typen op de Apple TV.
+    Go to plex.tv/link and enter this code:|Ga naar plex.tv/link en vul deze code in:
+    Sign in with Plex|Inloggen met Plex
+    Could not reach Plex.|Plex niet bereikbaar.
+    Connected|Verbonden
+    No reachable Plex server found.|Geen bereikbare Plex-server gevonden.
+    Address|Adres
+    With its port, as you open it in a browser.|Met poort, zoals je het in een browser opent.
+    Your Jellyfin or Emby username.|Je gebruikersnaam van Jellyfin of Emby.
+    Only used to sign in. MediaHub keeps the server's sign-in key, not your password.|Alleen om in te loggen. MediaHub bewaart de sleutel van de server, niet je wachtwoord.
+    Password (leave empty if none)|Wachtwoord (leeg als je er geen hebt)
+    Add server|Server toevoegen
+    Sign in failed. Check the address and your details.|Inloggen mislukt. Controleer het adres en je gegevens.
     On|Aan
     AetherEngine plays inside MediaHub. External players such as Infuse, VLC and Outplayer open the stream in their own app.|AetherEngine speelt direct binnen MediaHub. Externe spelers zoals Infuse, VLC en Outplayer openen de stream in hun eigen app.
     Choose a theme|Kies een thema
