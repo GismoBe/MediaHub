@@ -200,7 +200,13 @@ struct AetherEnginePlayerView: View {
         currentSubtitleText = ""
         subtitleCues = []
         engine?.clearSubtitle()
-        if value.hasPrefix("ext:"), let link = URL(string: String(value.dropFirst(4))) {
+        if value.hasPrefix("ext:os:") {
+            Task {
+                if let link = await OpenSubtitlesAccount.downloadLink(String(value.dropFirst(4))) {
+                    await loadSubtitles(from: link)
+                }
+            }
+        } else if value.hasPrefix("ext:"), let link = URL(string: String(value.dropFirst(4))) {
             Task { await loadSubtitles(from: link) }
         } else if value.hasPrefix("emb:"), let id = Int(value.dropFirst(4)) {
             engine?.selectSubtitleTrack(index: id)
@@ -356,10 +362,12 @@ private struct MHPlayerControls: View {
     @State private var visible = true
     @State private var showAudio = false
     @State private var activity = 0
+    @FocusState private var focusedRow: String?
 
     var body: some View {
         ZStack(alignment: .bottom) {
             // Vangt de afstandsbediening of aanraking op
+            if !showAudio {
             Button {
                 engine.togglePlayPause()
                 wake()
@@ -367,7 +375,6 @@ private struct MHPlayerControls: View {
                 Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(MHFlatButtonStyle())
-            .disabled(showAudio)
             #if os(tvOS)
             .onMoveCommand { direction in
                 switch direction {
@@ -378,8 +385,9 @@ private struct MHPlayerControls: View {
                 }
             }
             #endif
+            }
 
-            if visible || showAudio || engine.state == .paused {
+            if !showAudio && (visible || engine.state == .paused) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(title).font(.headline).lineLimit(1)
                     ProgressView(value: min(max(clock.currentTime, 0), max(engine.duration, 1)),
@@ -424,40 +432,57 @@ private struct MHPlayerControls: View {
     }
 
     private var panel: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Audio").font(.headline).padding(.top, 8)
-                ForEach(engine.audioTracks) { track in
-                    row(track.name, selected: engine.activeAudioTrackIndex == track.id) {
-                        engine.selectAudioTrack(index: track.id)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(tr("Audio and subtitles")).font(.title3.weight(.heavy))
+            Text(title).font(.caption).opacity(0.8).lineLimit(1).padding(.bottom, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    section("AUDIO")
+                    ForEach(engine.audioTracks) { track in
+                        row("a\(track.id)", track.name, selected: engine.activeAudioTrackIndex == track.id) {
+                            engine.selectAudioTrack(index: track.id)
+                        }
+                    }
+                    section(tr("Subtitles").uppercased())
+                    row("off", tr("Off"), selected: choice.isEmpty) { onChoose("") }
+                    ForEach(Array(subtitles.prefix(8).enumerated()), id: \.element.id) { n, sub in
+                        row("x" + sub.id, "\(sub.lang.uppercased()) \(n + 1) (OpenSubtitles)",
+                            selected: choice == "ext:" + sub.url) { onChoose("ext:" + sub.url) }
+                    }
+                    ForEach(engine.subtitleTracks) { track in
+                        row("e\(track.id)", track.name, selected: choice == "emb:\(track.id)") {
+                            onChoose("emb:\(track.id)")
+                        }
                     }
                 }
-                Text(tr("Subtitles")).font(.headline).padding(.top, 20)
-                row(tr("Off"), selected: choice.isEmpty) { onChoose("") }
-                ForEach(Array(subtitles.prefix(8).enumerated()), id: \.element.id) { n, sub in
-                    row("\(sub.lang.uppercased()) \(n + 1) (OpenSubtitles)",
-                        selected: choice == "ext:" + sub.url) { onChoose("ext:" + sub.url) }
-                }
-                ForEach(engine.subtitleTracks) { track in
-                    row(track.name, selected: choice == "emb:\(track.id)") { onChoose("emb:\(track.id)") }
-                }
+                .padding(12)
             }
-            .padding(30)
         }
+        .padding(32)
         .foregroundStyle(.white)
-        .frame(maxWidth: 620)
-        .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
-        .padding(40)
+        .frame(maxWidth: 700)
+        .background(Color(hex: "#1B2A52").opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
+        .padding(50)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        #if os(tvOS)
+        .focusSection()
+        #endif
+        .task {
+            try? await Task.sleep(for: .milliseconds(150))
+            focusedRow = "off"
+        }
     }
 
-    private func row(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func section(_ text: String) -> some View {
+        Text(text).font(.caption.weight(.heavy)).tracking(2).opacity(0.65).padding(.top, 18)
+    }
+
+    private func row(_ id: String, _ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            MHPillLabel(title: text, icon: selected ? "checkmark.circle.fill" : "circle",
-                        isPrimary: false, accent: .white)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MHPanelRow(text: text, selected: selected)
         }
         .buttonStyle(MHFlatButtonStyle())
+        .focused($focusedRow, equals: id)
     }
 
     private func wake() {
@@ -474,5 +499,24 @@ private struct MHPlayerControls: View {
     private func timeText(_ seconds: Double) -> String {
         let t = Int(max(0, seconds.isFinite ? seconds : 0))
         return String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+    }
+}
+
+private struct MHPanelRow: View {
+    let text: String
+    let selected: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+            Text(text).lineLimit(1)
+            Spacer()
+        }
+        .font(.callout.weight(.semibold))
+        .foregroundStyle(isFocused ? Color.black : .white)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .background(isFocused ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 10))
     }
 }
