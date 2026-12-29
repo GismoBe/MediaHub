@@ -147,6 +147,9 @@ struct MediaDetailView: View {
                                     .frame(maxWidth: 780, alignment: .leading)
                             }
 
+                            QualityBadges(names: fetchedStreams.map(\.filename),
+                                          has4K: fetchedStreams.contains { $0.quality == "4K" })
+
                             HStack(spacing: 14) {
                                 Button {
                                     if let best = fetchedStreams.first {
@@ -343,8 +346,11 @@ struct MediaDetailView: View {
                                             )
                                         }
                                     }
-                                    .padding(.vertical, 12)
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 18)
                                 }
+                                .scrollClipDisabled()
+                                    .padding(.vertical, 12)
                             }
                         }
 

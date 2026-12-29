@@ -40,6 +40,7 @@ struct ContentView: View {
         .environmentObject(sourcesStore)
         .environmentObject(hubStore)
         .preferredColorScheme(.dark)
+        .overlay { SplashView() }
         .task {
             await cinemeta.loadCatalogs()
         }
@@ -330,6 +331,12 @@ struct DiscoverView: View {
                                       items: becauseYouWatched, cinemeta: cinemeta)
                         }
 
+                        #if os(tvOS)
+                        if !cinemeta.movies.isEmpty {
+                            Top10Row(items: applyFilters(cinemeta.movies), cinemeta: cinemeta)
+                        }
+                        #endif
+
                         ForEach(hubStore.homeRows.filter { $0.isEnabled }) { row in
                             let items = applyFilters(itemsForRow(row.id))
                             if !items.isEmpty {
@@ -445,10 +452,7 @@ struct HeroBannerView: View {
                                  startPoint: .top, endPoint: .bottom))
 
             VStack(alignment: .leading, spacing: 10) {
-                Text(item.name.uppercased())
-                    .font(.system(size: heroTitleSize, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
+                TitleLogo(item: item, fontSize: heroTitleSize)
 
                 HStack(spacing: 10) {
                     if let rating = item.imdbRating, !rating.isEmpty {
