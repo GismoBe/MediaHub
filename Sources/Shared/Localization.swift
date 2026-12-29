@@ -10,6 +10,10 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Key added|Sleutel toegevoegd
+    Not set up|Niet ingesteld
+    NOW SHOWING|NU TE ZIEN
+    Off|Uit
     Search|Zoeken
     Discover|Ontdekken
     My List|Mijn lijst
