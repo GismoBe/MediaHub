@@ -43,7 +43,7 @@ struct StreamingSourcesView: View {
 
                 MHSectionHeader(title: "Your media servers")
 
-                Text("Plex, Jellyfin, Emby or a WebDAV folder. Your own copies are listed first and play straight from your server. Shared by every profile.")
+                Text(tr("Plex, Jellyfin, Emby or a WebDAV folder. Your own copies are listed first and play straight from your server. Shared by every profile."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +61,7 @@ struct StreamingSourcesView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { showBuiltInAddons.toggle() }
                     } label: {
                         HStack {
-                            Text("Built-in add-ons")
+                            Text(tr("Built-in add-ons"))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
                             Spacer()
@@ -106,7 +106,7 @@ struct StreamingSourcesView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { showCustomAddons.toggle() }
                     } label: {
                         HStack {
-                            Text("Your add-ons")
+                            Text(tr("Your add-ons"))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
                             Spacer()
@@ -156,7 +156,7 @@ struct StreamingSourcesView: View {
 
                 // Add add-on
                 VStack(spacing: 10) {
-                    TextField("https://... (the part before /manifest.json)", text: $newAddonURL)
+                    TextField(tr("https://... (the part before /manifest.json)"), text: $newAddonURL)
                         #if !os(tvOS)
                         .keyboardType(.URL)
                         .autocapitalization(.none)
@@ -175,7 +175,7 @@ struct StreamingSourcesView: View {
                         sourcesStore.addCustomAddon(rawURL: newAddonURL)
                         newAddonURL = ""
                     } label: {
-                        Text("Add add-on")
+                        Text(tr("Add add-on"))
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
@@ -201,7 +201,7 @@ struct StreamingSourcesView: View {
     private func sourceRow(title: String, configured: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(title)
+                Text(tr(title))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -256,7 +256,7 @@ struct SourceEditorSheet: View {
             .navigationTitle(editor.title)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(tr("Done")) { dismiss() }
                         .foregroundStyle(theme.accent)
                 }
             }
@@ -277,7 +277,7 @@ struct SourceEditorSheet: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             } else {
-                TextField("https://...", text: text)
+                TextField(tr("https://..."), text: text)
                     .autocorrectionDisabled()
                     .padding(12)
                     .background(Color.white.opacity(0.06))

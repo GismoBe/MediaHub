@@ -84,9 +84,9 @@ struct MediaDetailView: View {
     var body: some View {
         detailContent
             .alert("Trailer kan niet openen", isPresented: $showTrailerHelp) {
-                Button("OK", role: .cancel) {}
+                Button(tr("OK"), role: .cancel) {}
             } message: {
-                Text("Installeer de YouTube-app op je Apple TV.")
+                Text(tr("Installeer de YouTube-app op je Apple TV."))
             }
     }
 
@@ -157,7 +157,7 @@ struct MediaDetailView: View {
                                     }
                                 } label: {
                                     MHPillLabel(
-                                        title: fetchedStreams.first.map { "Play \($0.quality)" } ?? "Play",
+                                        title: fetchedStreams.first.map { "\(tr("Play")) \($0.quality)" } ?? tr("Play"),
                                         icon: "play.fill",
                                         isPrimary: !fetchedStreams.isEmpty,
                                         accent: theme.accent
@@ -312,7 +312,7 @@ struct MediaDetailView: View {
                             }
 
                             if isLoadingStreams && fetchedStreams.isEmpty {
-                                Text("Streams ophalen uit je addons...")
+                                Text(tr("Streams ophalen uit je addons..."))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .padding(18)
@@ -320,7 +320,7 @@ struct MediaDetailView: View {
                                     .background(Color.white.opacity(0.06))
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
                             } else if fetchedStreams.isEmpty {
-                                Text("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd.")
+                                Text(tr("Geen streams gevonden. Controleer of je in Settings → Streaming sources een Debrid API-key hebt ingevuld of een eigen Stremio-addon hebt toegevoegd."))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .padding(18)
@@ -351,7 +351,7 @@ struct MediaDetailView: View {
                         if useOpenSubtitlesAddon && !subtitles.isEmpty {
                             let visibleSubs = Array(subtitles.prefix(8))
                             VStack(alignment: .leading, spacing: 12) {
-                                Text("SUBTITLES (OPENSUBTITLES V3)")
+                                Text(tr("SUBTITLES (OPENSUBTITLES V3)"))
                                     .font(.caption.weight(.heavy))
                                     .tracking(0.8)
                                     .foregroundStyle(.white.opacity(0.75))
@@ -384,7 +384,7 @@ struct MediaDetailView: View {
 
                         if !tmdbCast.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
-                                Text("CAST")
+                                Text(tr("CAST"))
                                     .font(.title3.weight(.heavy))
                                     .tracking(0.8)
                                     .foregroundStyle(.white)
@@ -430,7 +430,7 @@ struct MediaDetailView: View {
 
                         if !similarItems.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
-                                Text("MORE LIKE THIS")
+                                Text(tr("MORE LIKE THIS"))
                                     .font(.title3.weight(.heavy))
                                     .tracking(0.8)
                                     .foregroundStyle(.white)
@@ -487,7 +487,7 @@ struct MediaDetailView: View {
             }
         }
         .alert("Externe speler niet geopend", isPresented: $showInfoAlert) {
-            Button("OK", role: .cancel) {}
+            Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(alertMessage)
         }
@@ -565,7 +565,7 @@ struct MHChipButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(tr(title))
                 .font(.subheadline.weight(isSelected ? .bold : .semibold))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -623,7 +623,7 @@ private struct MHStreamCard: View {
                     Spacer()
 
                     if source.isBest {
-                        Text("BEST")
+                        Text(tr("BEST"))
                             .font(.caption2.bold())
                             .fixedSize()
                             .padding(.horizontal, 8)

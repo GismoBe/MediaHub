@@ -8,7 +8,7 @@ struct AddonsView: View {
         NavigationStack {
             List {
                 Section("Add-on toevoegen") {
-                    TextField("https://... of stremio://...", text: $newURL)
+                    TextField(tr("https://... of stremio://..."), text: $newURL)
                         .autocorrectionDisabled()
                     Button {
                         Task {
@@ -21,7 +21,7 @@ struct AddonsView: View {
                         if addonManager.isLoading {
                             ProgressView()
                         } else {
-                            Text("Installeren")
+                            Text(tr("Installeren"))
                         }
                     }
                     .disabled(newURL.trimmingCharacters(in: .whitespaces).isEmpty || addonManager.isLoading)

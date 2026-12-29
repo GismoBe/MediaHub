@@ -26,6 +26,7 @@ struct ContentView: View {
                 }
             } else {
                 mainMenu
+                .id(appLanguage)
                 .onAppear {
                     if autoSelectDefault,
                        !defaultProfileId.isEmpty,
@@ -43,6 +44,8 @@ struct ContentView: View {
             await cinemeta.loadCatalogs()
         }
     }
+
+    @AppStorage("appLanguage") private var appLanguage = "nl"
 
     #if os(tvOS)
     @State private var tab = 0
@@ -143,7 +146,7 @@ struct MHMenuLabel: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        Label(title, systemImage: icon)
+        Label(tr(title), systemImage: icon)
             .font(.system(size: 26, weight: .semibold))
             .foregroundStyle(isFocused ? Color.black : .white.opacity(isSelected ? 1 : 0.7))
             .padding(.horizontal, 24)
@@ -323,7 +326,7 @@ struct DiscoverView: View {
 
                         if let last = hubStore.continueWatching.first,
                            !becauseYouWatched.isEmpty, !hubStore.activeProfile.isKids {
-                            PosterRow(title: "BECAUSE YOU WATCHED \(last.name.uppercased())",
+                            PosterRow(title: "\(tr("BECAUSE YOU WATCHED")) \(last.name.uppercased())",
                                       items: becauseYouWatched, cinemeta: cinemeta)
                         }
 
@@ -557,7 +560,7 @@ struct MHPillLabel: View {
     private var focused: Bool { isFocused || buttonFocused }
 
     var body: some View {
-        Label(title, systemImage: icon)
+        Label(tr(title), systemImage: icon)
             .font(.subheadline.bold())
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
@@ -591,13 +594,13 @@ struct PosterRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(title)
+                Text(tr(title))
                     .font(.system(size: rowTitleSize, weight: .heavy))
                     .tracking(0.5)
                     .foregroundStyle(.white)
 
                 if let subtitle = subtitle {
-                    Text(subtitle)
+                    Text(tr(subtitle))
                         .font(.system(size: rowTitleSize * 0.65, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
@@ -614,6 +617,9 @@ struct PosterRow: View {
                 .padding(.vertical, 30)
             }
             .scrollClipDisabled()
+            #if os(tvOS)
+            .focusSection()
+            #endif
         }
     }
 }
@@ -742,7 +748,7 @@ struct PosterCard: View {
                     }
                     if let rating = item.imdbRating, !rating.isEmpty,
                        let year = item.releaseInfo, !year.isEmpty {
-                        Text("·")
+                        Text(tr("·"))
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.4))
                     }
@@ -814,7 +820,7 @@ struct SearchView: View {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 36))
                                 .foregroundStyle(theme.accent)
-                            Text("Zoek films en series")
+                            Text(tr("Zoek films en series"))
                                 .font(.headline)
                                 .foregroundStyle(.white)
                         }
@@ -909,10 +915,10 @@ struct MyListView: View {
                         Image(systemName: "bookmark")
                             .font(.system(size: 36))
                             .foregroundStyle(theme.accent)
-                        Text("Je lijst is nog leeg")
+                        Text(tr("Je lijst is nog leeg"))
                             .font(.headline)
                             .foregroundStyle(.white)
-                        Text("Tik op + My List bij een film of serie om hem hier op te slaan.")
+                        Text(tr("Tik op + My List bij een film of serie om hem hier op te slaan."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -945,7 +951,7 @@ struct MHBundleImage: View {
             Image(uiImage: uiImage)
                 .resizable()
         } else {
-            Text("MEDIAHUB")
+            Text(tr("MEDIAHUB"))
                 .font(.headline.weight(.black))
                 .tracking(2)
                 .foregroundStyle(.white)

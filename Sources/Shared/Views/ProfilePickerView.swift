@@ -4,7 +4,8 @@ enum ProfileAvatarStore {
     static let availableEmojis = [
         "🦊", "🐺", "🐻", "🐼", "🦁", "🐯",
         "🐸", "🦉", "🐧", "🦄", "🐙", "🦖",
-        "😎", "🤠", "🤖", "👻", "🔥", "🎮"
+        "😎", "🤠", "🤖", "👻", "🔥", "🎮",
+        "🐶", "🐱", "🐰", "🐨", "🦕", "🚀"
     ]
 
     static func emoji(for profileId: String, fallbackName: String) -> String {
@@ -86,7 +87,7 @@ struct ProfilePickerView: View {
                             .blendMode(.screen)
                             .frame(height: 80)
 
-                        Text(isEditing ? "Edit profiles" : "Who's watching?")
+                        Text(tr(isEditing ? "Edit profiles" : "Who's watching?"))
                             .font(.title.weight(.heavy))
                             .foregroundStyle(.white)
                     }
@@ -109,7 +110,7 @@ struct ProfilePickerView: View {
                             isEditing.toggle()
                         }
                     } label: {
-                        Text(isEditing ? "Done" : "Edit profiles")
+                        Text(tr(isEditing ? "Done" : "Edit profiles"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 28)
@@ -137,10 +138,10 @@ struct ProfilePickerView: View {
                     } label: {
                         HStack(spacing: 16) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Automatisch standaard profiel")
+                                Text(tr("Automatisch standaard profiel"))
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.white)
-                                Text("Sla dit scherm over bij het openen van de app.")
+                                Text(tr("Sla dit scherm over bij het openen van de app."))
                                     .font(.caption)
                                     .foregroundStyle(.white.opacity(0.6))
                             }
@@ -283,7 +284,7 @@ struct ProfilePickerView: View {
                             .foregroundStyle(addFocused ? .white : .white.opacity(0.75))
                     )
 
-                Text("Add")
+                Text(tr("Add"))
                     .font(.headline.weight(addFocused ? .bold : .medium))
                     .foregroundStyle(addFocused ? .white : .white.opacity(0.8))
             }
@@ -350,14 +351,14 @@ private struct AddProfileSheet: View {
                         .overlay(Text(selectedEmoji).font(.system(size: 48)))
                         .padding(.top, 8)
 
-                    TextField("Naam", text: $name)
+                    TextField(tr("Naam"), text: $name)
                         .padding(12)
                         .background(Color.white.opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .foregroundStyle(.white)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Kies een icoontje")
+                        Text(tr("Kies een icoontje"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
 
@@ -375,7 +376,7 @@ private struct AddProfileSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Achtergrondkleur")
+                        Text(tr("Achtergrondkleur"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                         HStack(spacing: 12) {
@@ -402,7 +403,7 @@ private struct AddProfileSheet: View {
                         }
                     } label: {
                         HStack {
-                            Text("Kids profiel")
+                            Text(tr("Kids profiel"))
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(.white)
                             Spacer()
@@ -434,10 +435,10 @@ private struct AddProfileSheet: View {
             .navigationTitle("Nieuw profiel")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuleer") { dismiss() }
+                    Button(tr("Annuleer")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Opslaan") {
+                    Button(tr("Opslaan")) {
                         let trimmed = name.trimmingCharacters(in: .whitespaces)
                         guard !trimmed.isEmpty else { return }
                         let beforeIDs = Set(hubStore.profiles.map { $0.id })
@@ -544,7 +545,7 @@ private struct EditProfileEmojiSheet: View {
             .navigationTitle("Profiel bewerken")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Klaar") { dismiss() }
+                    Button(tr("Klaar")) { dismiss() }
                 }
             }
             .onAppear {

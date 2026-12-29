@@ -59,7 +59,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     #if os(tvOS)
-                    Text("SETTINGS")
+                    Text(tr("SETTINGS"))
                         .font(.system(size: 52, weight: .heavy))
                         .tracking(1.0)
                         .foregroundStyle(.white)
@@ -176,7 +176,7 @@ struct SettingsView: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title)
+        Text(tr(title))
             .font(.caption.weight(.heavy))
             .tracking(1.0)
             .foregroundStyle(.white.opacity(0.6))
@@ -198,11 +198,11 @@ private struct MHToggleRow: View {
         } label: {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(tr(title))
                         .font(.body.weight(.medium))
                         .foregroundStyle(.white)
                     if let subtitle {
-                        Text(subtitle)
+                        Text(tr(subtitle))
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.55))
                     }
@@ -303,7 +303,7 @@ private struct MHSettingsCardLink<Destination: View>: View {
                     .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.8))
                     .frame(width: 34)
 
-                Text(title)
+                Text(tr(title))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -362,7 +362,7 @@ struct ExternalPlayerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     #if os(tvOS)
-                    Text("Videospeler")
+                    Text(tr("Videospeler"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -404,7 +404,7 @@ struct ExternalPlayerView: View {
                         }
                     }
 
-                    Text("AetherEngine speelt direct binnen MediaHub. Externe spelers zoals Infuse, VLC en Outplayer openen de stream in hun eigen app.")
+                    Text(tr("AetherEngine speelt direct binnen MediaHub. Externe spelers zoals Infuse, VLC en Outplayer openen de stream in hun eigen app."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -434,6 +434,7 @@ struct PreferencesView: View {
     @AppStorage("playTrailers") private var playTrailers: Bool = false
     @AppStorage("showWelcomeScreen") private var showWelcomeScreen: Bool = true
     @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
+    @AppStorage("appLanguage") private var appLanguage = "nl"
     @AppStorage("kidsModeDefault") private var kidsModeDefault: Bool = false
     @AppStorage("hideAnime") private var hideAnime: Bool = false
     @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
@@ -487,10 +488,18 @@ struct PreferencesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     #if os(tvOS)
-                    Text("Preferences")
+                    Text(tr("Preferences"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
+
+                    MHSectionHeader(title: "Language")
+
+                    HStack(spacing: 12) {
+                        MHChipButton(title: "Nederlands", isSelected: appLanguage == "nl", accent: theme.accent) { appLanguage = "nl" }
+                        MHChipButton(title: "English", isSelected: appLanguage == "en", accent: theme.accent) { appLanguage = "en" }
+                        Spacer()
+                    }
 
                     MHSectionHeader(title: "What to show")
 
@@ -501,7 +510,7 @@ struct PreferencesView: View {
                         MHToggleRow(title: "Hide talk, news and reality TV", isOn: $hideTalkNewsReality, accent: theme.accent)
                     }
 
-                    Text("Verborgen titels blijven weg uit Home en Search. My List blijft onaangetast.")
+                    Text(tr("Verborgen titels blijven weg uit Home en Search. My List blijft onaangetast."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -605,7 +614,7 @@ struct DesignView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Design")
+                    Text(tr("Design"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -701,7 +710,7 @@ struct HomeRowsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Home rows")
+                    Text(tr("Home rows"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -745,7 +754,7 @@ struct HomeRowsView: View {
                     Button {
                         hubStore.resetHomeRows()
                     } label: {
-                        Text("Reset naar standaard")
+                        Text(tr("Reset naar standaard"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(theme.accent)
                             .frame(maxWidth: .infinity)
@@ -810,13 +819,13 @@ struct SubtitlesSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     #if os(tvOS)
-                    Text("Subtitles")
+                    Text(tr("Subtitles"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video.")
+                        Text(tr("When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
@@ -841,7 +850,7 @@ struct SubtitlesSettingsView: View {
                                     .fill(Color(hex: "#101820"))
                                     .frame(height: 110)
 
-                                Text("This is how your subtitles will look.")
+                                Text(tr("This is how your subtitles will look."))
                                     .font(.system(size: previewFontSize, weight: .semibold))
                                     .foregroundStyle(previewColor)
                                     .shadow(color: .black.opacity(previewOutlineOpacity), radius: previewOutlineRadius)
@@ -852,7 +861,7 @@ struct SubtitlesSettingsView: View {
                                     .padding(.horizontal, 16)
                             }
 
-                            Text("How the subtitles MediaHub shows look on this profile. Subtitles built into a video file are drawn by the player, so these settings do not change those.")
+                            Text(tr("How the subtitles MediaHub shows look on this profile. Subtitles built into a video file are drawn by the player, so these settings do not change those."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -866,12 +875,12 @@ struct SubtitlesSettingsView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             sectionHeader("OPENSUBTITLES ACCOUNT")
 
-                            Text("Optional. An account raises the daily download limit.")
+                            Text(tr("Optional. An account raises the daily download limit."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
 
                             VStack(spacing: 12) {
-                                TextField("Username", text: $openSubUsername)
+                                TextField(tr("Username"), text: $openSubUsername)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .padding(14)
@@ -921,7 +930,7 @@ struct SubtitlesSettingsView: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title)
+        Text(tr(title))
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
             .tracking(0.8)
@@ -929,7 +938,7 @@ struct SubtitlesSettingsView: View {
 
     private func optionCard(title: String, items: [String], selection: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
+            Text(tr(title))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
@@ -1045,7 +1054,7 @@ struct DownloadsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Downloads")
+                    Text(tr("Downloads"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -1056,10 +1065,10 @@ struct DownloadsView: View {
                             Image(systemName: "arrow.down.circle")
                                 .font(.system(size: 48))
                                 .foregroundStyle(theme.accent.opacity(0.8))
-                            Text("Nog geen downloads")
+                            Text(tr("Nog geen downloads"))
                                 .font(.headline)
                                 .foregroundStyle(.white)
-                            Text("Films en afleveringen die je offline opslaat verschijnen hier.")
+                            Text(tr("Films en afleveringen die je offline opslaat verschijnen hier."))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -1078,7 +1087,7 @@ struct DownloadsView: View {
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
-                                        Text("Beschikbaar offline")
+                                        Text(tr("Beschikbaar offline"))
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
                                     }
@@ -1123,7 +1132,7 @@ struct ProfileProtectionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Profile protection")
+                    Text(tr("Profile protection"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -1138,7 +1147,7 @@ struct ProfileProtectionView: View {
 
                     if profilePinEnabled {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("Stel een 4-cijferige pincode in")
+                            Text(tr("Stel een 4-cijferige pincode in"))
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
 
@@ -1168,7 +1177,7 @@ struct ProfileProtectionView: View {
                             .mhDisableNativeFocusEffect()
 
                             if !profilePinCode.isEmpty {
-                                Text("Status: pincode ingesteld")
+                                Text(tr("Status: pincode ingesteld"))
                                     .font(.caption)
                                     .foregroundStyle(theme.accent)
                             }
@@ -1209,7 +1218,7 @@ struct LinkDevicesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Link devices")
+                    Text(tr("Link devices"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -1217,7 +1226,7 @@ struct LinkDevicesView: View {
                     MHSectionHeader(title: "Send from this device")
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Gebruik deze code op je iPad of Apple TV om profielen, instellingen en My List over te zetten.")
+                        Text(tr("Gebruik deze code op je iPad of Apple TV om profielen, instellingen en My List over te zetten."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -1229,7 +1238,7 @@ struct LinkDevicesView: View {
                             .background(Color.white.opacity(0.06))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                        Button("Nieuwe code maken") {
+                        Button(tr("Nieuwe code maken")) {
                             generatedCode = String(Int.random(in: 100000...999999))
                         }
                         .font(.caption.weight(.semibold))
@@ -1244,7 +1253,7 @@ struct LinkDevicesView: View {
                     MHSectionHeader(title: "Get from another device")
 
                     VStack(alignment: .leading, spacing: 10) {
-                        TextField("Voer 6-cijferige code in", text: $syncCode)
+                        TextField(tr("Voer 6-cijferige code in"), text: $syncCode)
                             .keyboardType(.numberPad)
                             .padding(10)
                             .background(Color.white.opacity(0.06))
@@ -1254,7 +1263,7 @@ struct LinkDevicesView: View {
                         Button {
                             syncCode = ""
                         } label: {
-                            Text("Koppel apparaat")
+                            Text(tr("Koppel apparaat"))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.black)
                                 .frame(maxWidth: .infinity)
@@ -1294,6 +1303,7 @@ struct SwitchProfileView: View {
 
     @State private var showAddProfile = false
     @State private var newName = ""
+    @State private var newEmoji = "🦊"
     @State private var newIsKids = false
     @State private var selectedColorHex = "#2DD4BF"
 
@@ -1313,7 +1323,7 @@ struct SwitchProfileView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Switch profile")
+                    Text(tr("Switch profile"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -1377,11 +1387,11 @@ struct SwitchProfileView: View {
 
                     if showAddProfile {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Nieuw profiel")
+                            Text(tr("Nieuw profiel"))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
 
-                            TextField("Naam", text: $newName)
+                            TextField(tr("Naam"), text: $newName)
                                 .padding(10)
                                 .background(Color.white.opacity(0.06))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -1405,10 +1415,29 @@ struct SwitchProfileView: View {
                                 }
                             }
 
+                            Text(tr("Choose an avatar"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 18)], spacing: 18) {
+                                ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
+                                    Button {
+                                        newEmoji = emoji
+                                    } label: {
+                                        Text(emoji)
+                                            .font(.system(size: 44))
+                                            .frame(width: 80, height: 80)
+                                            .background(Color(hex: selectedColorHex).opacity(newEmoji == emoji ? 1 : 0.25), in: Circle())
+                                            .overlay(Circle().stroke(Color.white, lineWidth: newEmoji == emoji ? 4 : 0))
+                                    }
+                                    .buttonStyle(MHFlatButtonStyle())
+                                }
+                            }
+
                             MHToggleRow(title: "Kids profiel", isOn: $newIsKids, accent: theme.accent)
 
                             HStack(spacing: 10) {
-                                Button("Annuleer") {
+                                Button(tr("Annuleer")) {
                                     showAddProfile = false
                                     newName = ""
                                 }
@@ -1420,8 +1449,11 @@ struct SwitchProfileView: View {
                                 .buttonStyle(MHFlatButtonStyle())
                                 .mhDisableNativeFocusEffect()
 
-                                Button("Opslaan") {
+                                Button(tr("Opslaan")) {
                                     hubStore.addProfile(name: newName, colorHex: selectedColorHex, isKids: newIsKids)
+                                    if let id = hubStore.profiles.last?.id {
+                                        UserDefaults.standard.set(newEmoji, forKey: "profileEmoji_\(id)")
+                                    }
                                     showAddProfile = false
                                     newName = ""
                                     newIsKids = false
@@ -1465,10 +1497,10 @@ struct SwitchProfileView: View {
         #endif
         .alert("Voer pincode in", isPresented: $showPinPrompt) {
             SecureField("4 cijfers", text: $pinAttempt)
-            Button("Annuleer", role: .cancel) {
+            Button(tr("Annuleer"), role: .cancel) {
                 pendingProfileId = nil
             }
-            Button("Bevestig") {
+            Button(tr("Bevestig")) {
                 if pinAttempt == profilePinCode, let id = pendingProfileId {
                     hubStore.activeProfileId = id
                     pendingProfileId = nil
@@ -1506,7 +1538,7 @@ struct ConnectedAccountsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     #if os(tvOS)
-                    Text("Connected accounts")
+                    Text(tr("Connected accounts"))
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
                     #endif
@@ -1515,7 +1547,7 @@ struct ConnectedAccountsView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Trakt")
+                            Text(tr("Trakt"))
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
@@ -1523,7 +1555,7 @@ struct ConnectedAccountsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(traktToken.isEmpty ? .secondary : theme.accent)
                         }
-                        Text("Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt.")
+                        Text(tr("Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -1547,7 +1579,7 @@ struct ConnectedAccountsView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Simkl")
+                            Text(tr("Simkl"))
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
@@ -1555,7 +1587,7 @@ struct ConnectedAccountsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(simklToken.isEmpty ? .secondary : theme.accent)
                         }
-                        Text("Houd films, series en anime bij via Simkl.")
+                        Text(tr("Houd films, series en anime bij via Simkl."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -1585,11 +1617,11 @@ struct ConnectedAccountsView: View {
         #endif
         .alert("Trakt API Token", isPresented: $showTraktSheet) {
             SecureField("Plak Trakt token", text: $traktToken)
-            Button("Klaar") {}
+            Button(tr("Klaar")) {}
         }
         .alert("Simkl API Token", isPresented: $showSimklSheet) {
             SecureField("Plak Simkl token", text: $simklToken)
-            Button("Klaar") {}
+            Button(tr("Klaar")) {}
         }
     }
 
