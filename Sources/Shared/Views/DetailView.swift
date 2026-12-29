@@ -84,7 +84,7 @@ struct MediaDetailView: View {
 
     var body: some View {
         detailContent
-            .alert("Trailer kan niet openen", isPresented: $showTrailerHelp) {
+            .alert(tr("Trailer kan niet openen"), isPresented: $showTrailerHelp) {
                 Button(tr("OK"), role: .cancel) {}
             } message: {
                 Text(tr("Installeer de YouTube-app op je Apple TV."))
@@ -357,40 +357,6 @@ struct MediaDetailView: View {
                             }
                         }
 
-                        if useOpenSubtitlesAddon && !subtitles.isEmpty {
-                            let visibleSubs = Array(subtitles.prefix(8))
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text(tr("SUBTITLES (OPENSUBTITLES V3)"))
-                                    .font(.caption.weight(.heavy))
-                                    .tracking(0.8)
-                                    .foregroundStyle(.white.opacity(0.75))
-
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 10) {
-                                        ForEach(Array(visibleSubs.enumerated()), id: \.element.id) { index, sub in
-                                            let isSelected = selectedSubtitleURL?.absoluteString == sub.url
-                                            let langUpper = sub.lang.uppercased()
-                                            let countUpToNow = visibleSubs[0...index]
-                                                .filter { $0.lang.uppercased() == langUpper }
-                                                .count
-                                            let labelText = visibleSubs.filter({ $0.lang.uppercased() == langUpper }).count > 1
-                                                ? "\(langUpper) \(countUpToNow)"
-                                                : langUpper
-
-                                            MHChipButton(
-                                                title: labelText,
-                                                isSelected: isSelected,
-                                                accent: theme.accent
-                                            ) {
-                                                selectedSubtitleURL = URL(string: sub.url)
-                                            }
-                                        }
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                            }
-                        }
-
                         if !tmdbCast.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
                                 Text(tr("CAST"))
@@ -473,18 +439,6 @@ struct MediaDetailView: View {
             }
             async let castLoad = TMDBService.fetchCast(imdbId: item.id, type: item.type)
             async let streamsLoad: Void = loadStreams()
-            if useOpenSubtitlesAddon {
-                subtitles = await OpenSubtitlesService.fetchSubtitles(
-                    type: item.type,
-                    imdbId: item.id,
-                    preferredLanguage: subtitlesLanguage
-                )
-                // Alleen automatisch kiezen als de taal klopt met je instelling
-                if let code = OpenSubtitlesService.languageCode(for: subtitlesLanguage),
-                   let firstSub = subtitles.first(where: { $0.lang == code }) {
-                    selectedSubtitleURL = URL(string: firstSub.url)
-                }
-            }
             tmdbCast = await castLoad
             _ = await streamsLoad
         }
@@ -499,7 +453,7 @@ struct MediaDetailView: View {
                 )
             }
         }
-        .alert("Externe speler niet geopend", isPresented: $showInfoAlert) {
+        .alert(tr("Externe speler niet geopend"), isPresented: $showInfoAlert) {
             Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(alertMessage)
@@ -533,6 +487,23 @@ struct MediaDetailView: View {
             episode: current.type == "series" ? selectedEpisode : nil,
             store: sourcesStore
         )
+        await loadSubtitleList()
+    }
+
+    /// Ondertitels horen bij de film of bij de gekozen aflevering.
+    private func loadSubtitleList() async {
+        selectedSubtitleURL = nil
+        subtitles = []
+        guard useOpenSubtitlesAddon else { return }
+        let id = current.type == "series" ? "\(current.id):\(selectedSeason):\(selectedEpisode)" : current.id
+        let own = await OpenSubtitlesAccount.search(id: id, language: subtitlesLanguage)
+        subtitles = own + (await OpenSubtitlesService.fetchSubtitles(
+            type: current.type, imdbId: id, preferredLanguage: subtitlesLanguage))
+        // Alleen automatisch kiezen als de taal klopt met je instelling
+        if let code = OpenSubtitlesService.languageCode(for: subtitlesLanguage),
+           let first = subtitles.first(where: { $0.lang == code }) {
+            selectedSubtitleURL = URL(string: first.url)
+        }
     }
 
     private func initials(for name: String) -> String {

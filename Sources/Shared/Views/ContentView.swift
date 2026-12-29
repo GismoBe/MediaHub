@@ -59,7 +59,7 @@ struct ContentView: View {
                         .scaledToFit()
                         .contrast(1.25)        // maakt een donkere logo-achtergrond zwart
                         .blendMode(.screen)    // zwart wordt onzichtbaar
-                        .frame(width: 300, height: 74, alignment: .leading)
+                        .frame(width: 240, height: 64, alignment: .leading)
                         .padding(.trailing, 30)
                     menuButton(0, "Home", "house")
                     menuButton(1, "Search", "magnifyingglass")
@@ -153,7 +153,11 @@ struct MHMenuLabel: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        Label(tr(title), systemImage: icon)
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+            Text(tr(title)).lineLimit(1)
+        }
+            .fixedSize()
             .font(.system(size: 26, weight: .semibold))
             .foregroundStyle(isFocused ? Color.black : .white.opacity(isSelected ? 1 : 0.7))
             .padding(.horizontal, 24)
@@ -382,7 +386,7 @@ struct DiscoverView: View {
             becauseYouWatched = await HomeFeedService.recommendations(for: last)
         }
         #if !os(tvOS)
-        .navigationTitle("MediaHub")
+        .navigationTitle(tr("MediaHub"))
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
@@ -846,8 +850,8 @@ struct SearchView: View {
                 }
             }
         }
-        .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Films of series zoeken...")
+        .navigationTitle(tr("Search"))
+        .searchable(text: $query, prompt: tr("Films of series zoeken..."))
         .onSubmit(of: .search) {
             runSearch()
         }
@@ -945,7 +949,7 @@ struct MyListView: View {
                 }
             }
         }
-        .navigationTitle("My List")
+        .navigationTitle(tr("My List"))
     }
 }
 

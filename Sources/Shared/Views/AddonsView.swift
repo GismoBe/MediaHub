@@ -53,7 +53,7 @@ struct AddonsView: View {
                     }
                 }
             }
-            .navigationTitle("Add-ons")
+            .navigationTitle(tr("Add-ons"))
         }
     }
 }

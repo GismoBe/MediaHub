@@ -117,7 +117,7 @@ struct SettingsView: View {
                             MHSettingsCardLink(
                                 icon: "lock.shield",
                                 title: "Profile protection",
-                                value: profilePinEnabled ? "Aan" : "Uit",
+                                value: profilePinEnabled ? tr("Aan") : "Uit",
                                 theme: theme
                             ) { ProfileProtectionView() }
 
@@ -163,7 +163,7 @@ struct SettingsView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Settings")
+        .navigationTitle(tr("Settings"))
         #endif
     }
 
@@ -413,7 +413,7 @@ struct ExternalPlayerView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Videospeler")
+        .navigationTitle(tr("Videospeler"))
         #endif
     }
 
@@ -589,7 +589,7 @@ struct PreferencesView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Preferences")
+        .navigationTitle(tr("Preferences"))
         #endif
     }
 
@@ -619,7 +619,7 @@ struct DesignView: View {
                         .foregroundStyle(.white)
                     #endif
 
-                    MHSectionHeader(title: "Kies een thema")
+                    MHSectionHeader(title: tr("Kies een thema"))
 
                     ForEach(AppTheme.allCases) { item in
                         Button {
@@ -670,7 +670,7 @@ struct DesignView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Design")
+        .navigationTitle(tr("Design"))
         #endif
     }
 
@@ -715,7 +715,7 @@ struct HomeRowsView: View {
                         .foregroundStyle(.white)
                     #endif
 
-                    MHSectionHeader(title: "Startscherm rijen & volgorde")
+                    MHSectionHeader(title: tr("Startscherm rijen & volgorde"))
 
                     ForEach(hubStore.homeRows.indices, id: \.self) { index in
                         HStack(spacing: 12) {
@@ -770,7 +770,7 @@ struct HomeRowsView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Home rows")
+        .navigationTitle(tr("Home rows"))
         #endif
     }
 
@@ -873,13 +873,15 @@ struct SubtitlesSettingsView: View {
                         optionCard(title: "Position", items: positions, selection: $selectedPosition)
 
                     }
-                }
+
+                OpenSubtitlesLoginView()
+            }
                 .padding(tvOSPadding)
                 .padding(.bottom, 32)
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Subtitles")
+        .navigationTitle(tr("Subtitles"))
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
@@ -1067,7 +1069,7 @@ struct DownloadsView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Downloads")
+        .navigationTitle(tr("Downloads"))
         #endif
     }
 
@@ -1103,7 +1105,7 @@ struct ProfileProtectionView: View {
                     MHSectionHeader(title: "Pincode-beveiliging")
 
                     MHToggleRow(
-                        title: "Bescherm profielen met pincode",
+                        title: tr("Bescherm profielen met pincode"),
                         isOn: $profilePinEnabled,
                         accent: theme.accent
                     )
@@ -1128,7 +1130,7 @@ struct ProfileProtectionView: View {
                                     pinInput = ""
                                 }
                             } label: {
-                                Text(profilePinCode.isEmpty ? "Pincode opslaan" : "Pincode wijzigen")
+                                Text(profilePinCode.isEmpty ? tr("Pincode opslaan") : "Pincode wijzigen")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.black)
                                     .frame(maxWidth: .infinity)
@@ -1154,7 +1156,7 @@ struct ProfileProtectionView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Profile protection")
+        .navigationTitle(tr("Profile protection"))
         #endif
     }
 
@@ -1245,7 +1247,7 @@ struct LinkDevicesView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Link devices")
+        .navigationTitle(tr("Link devices"))
         #endif
     }
 
@@ -1456,7 +1458,7 @@ struct SwitchProfileView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Switch profile")
+        .navigationTitle(tr("Switch profile"))
         #endif
         .alert("Voer pincode in", isPresented: $showPinPrompt) {
             SecureField("4 cijfers", text: $pinAttempt)
@@ -1472,7 +1474,7 @@ struct SwitchProfileView: View {
                 }
             }
         } message: {
-            Text(pinError ? "Verkeerde pincode. Probeer opnieuw." : "Dit profiel is beveiligd met een pincode.")
+            Text(pinError ? "Verkeerde pincode. Probeer opnieuw." : tr("Dit profiel is beveiligd met een pincode."))
         }
     }
 
@@ -1506,7 +1508,7 @@ struct ConnectedAccountsView: View {
                         .foregroundStyle(.white)
                     #endif
 
-                    MHSectionHeader(title: "Trackers per profiel")
+                    MHSectionHeader(title: tr("Trackers per profiel"))
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
@@ -1514,7 +1516,7 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(traktToken.isEmpty ? "Niet verbonden" : "Verbonden")
+                            Text(traktToken.isEmpty ? tr("Niet verbonden") : "Verbonden")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(traktToken.isEmpty ? .secondary : theme.accent)
                         }
@@ -1546,7 +1548,7 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(simklToken.isEmpty ? "Niet verbonden" : "Verbonden")
+                            Text(simklToken.isEmpty ? tr("Niet verbonden") : "Verbonden")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(simklToken.isEmpty ? .secondary : theme.accent)
                         }
@@ -1576,7 +1578,7 @@ struct ConnectedAccountsView: View {
             }
         }
         #if !os(tvOS)
-        .navigationTitle("Connected accounts")
+        .navigationTitle(tr("Connected accounts"))
         #endif
         .alert("Trakt API Token", isPresented: $showTraktSheet) {
             SecureField("Plak Trakt token", text: $traktToken)

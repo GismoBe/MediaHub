@@ -432,7 +432,7 @@ private struct AddProfileSheet: View {
                 .padding()
             }
             .background(Color(hex: "#0B1017").ignoresSafeArea())
-            .navigationTitle("Nieuw profiel")
+            .navigationTitle(tr("Nieuw profiel"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("Annuleer")) { dismiss() }
@@ -500,7 +500,7 @@ private struct EditProfileEmojiSheet: View {
                         } label: {
                             HStack {
                                 Image(systemName: defaultProfileId == profileId ? "checkmark.circle.fill" : "circle")
-                                Text(defaultProfileId == profileId ? "Dit is je standaard profiel" : "Instellen als standaard profiel")
+                                Text(defaultProfileId == profileId ? tr("Dit is je standaard profiel") : tr("Instellen als standaard profiel"))
                                 Spacer()
                             }
                             .font(.subheadline.weight(.semibold))
@@ -542,7 +542,7 @@ private struct EditProfileEmojiSheet: View {
                 .padding()
             }
             .background(Color(hex: "#0B1017").ignoresSafeArea())
-            .navigationTitle("Profiel bewerken")
+            .navigationTitle(tr("Profiel bewerken"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("Klaar")) { dismiss() }

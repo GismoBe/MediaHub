@@ -192,7 +192,7 @@ struct StreamingSourcesView: View {
             .padding()
         }
         .background(MHBackground())
-        .navigationTitle("Streaming sources")
+        .navigationTitle(tr("Streaming sources"))
         .sheet(item: $activeEditor) { editor in
             SourceEditorSheet(editor: editor, theme: theme)
                 .environmentObject(sourcesStore)
