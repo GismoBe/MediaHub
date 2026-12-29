@@ -246,8 +246,8 @@ struct SourceFields: View {
             case .easynews:
                 plain("Username", $sourcesStore.easynewsUser)
                 secret("Password", $sourcesStore.easynewsPass)
-            case .plex: plain("http://192.168.1.20:32400", $sourcesStore.plexURL)
-            case .jellyfin: plain("http://192.168.1.20:8096", $sourcesStore.jellyfinURL)
+            case .plex: PlexLoginView()
+            case .jellyfin: JellyfinLoginView()
             case .webdav: plain("https://...", $sourcesStore.webdavURL)
             }
         }

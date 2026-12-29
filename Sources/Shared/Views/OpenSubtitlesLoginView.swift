@@ -11,7 +11,7 @@ struct OpenSubtitlesLoginView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(tr("OPENSUBTITLES ACCOUNT"))
                 .font(.title3.weight(.heavy).italic())
-            Text(tr("Sign in with your opensubtitles.com account. You also need your own API key."))
+            Text(tr("Sign in with your opensubtitles.com account."))
                 .font(.caption)
                 .opacity(0.8)
             if signedIn {
@@ -21,7 +21,9 @@ struct OpenSubtitlesLoginView: View {
                     signedIn = false
                 }
             } else {
-                SecureField("API key", text: $apiKey)
+                if OpenSubtitlesAccount.appKey.isEmpty {
+                    SecureField("API key", text: $apiKey)
+                }
                 TextField(tr("Username"), text: $username)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)

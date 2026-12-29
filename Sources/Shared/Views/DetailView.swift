@@ -9,6 +9,7 @@ struct MediaDetailView: View {
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
     @State private var activeQuality = ""
+    @State private var episodeChosen = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -261,7 +262,8 @@ struct MediaDetailView: View {
                                             ) {
                                                 selectedSeason = season
                                                 selectedEpisode = 1
-                                                Task { await loadStreams() }
+                                                episodeChosen = false
+                                                fetchedStreams = []
                                             }
                                         }
                                     }
@@ -279,6 +281,8 @@ struct MediaDetailView: View {
                                             )
                                             Button {
                                                 selectedEpisode = epNum
+                                                episodeChosen = true
+                                                fetchedStreams = []
                                                 Task { await loadStreams() }
                                             } label: {
                                                 EpisodeCardView(
@@ -307,7 +311,7 @@ struct MediaDetailView: View {
 
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 10) {
-                                Text(current.type == "series" ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : "STREAMS")
+                                Text(current.type != "series" ? "STREAMS" : (episodeChosen ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : tr("Choose an episode to see streams")))
                                     .font(.title3.weight(.heavy))
                                     .tracking(0.8)
                                     .foregroundStyle(.white)
@@ -438,7 +442,7 @@ struct MediaDetailView: View {
                 }
             }
             async let castLoad = TMDBService.fetchCast(imdbId: item.id, type: item.type)
-            async let streamsLoad: Void = loadStreams()
+            async let streamsLoad: Void = item.type == "series" ? () : loadStreams()
             tmdbCast = await castLoad
             _ = await streamsLoad
         }
@@ -580,76 +584,91 @@ private struct MHStreamCard: View {
     let onPlay: () -> Void
     @FocusState private var isFocused: Bool
 
-    private var cardSize: CGSize {
-        #if os(tvOS)
-        CGSize(width: 470, height: 230)
-        #else
-        CGSize(width: 310, height: 150)
-        #endif
+    private var words: Set<String> {
+        Set(source.filename.uppercased().split { !$0.isLetter && !$0.isNumber && $0 != "+" }.map(String.init))
+    }
+
+    private var audio: String {
+        let name = source.filename.uppercased()
+        var format = ""
+        if words.contains("ATMOS") { format = "Atmos" }
+        else if words.contains("TRUEHD") { format = "TrueHD" }
+        else if name.contains("DTS-HD") || name.contains("DTS.HD") { format = "DTS-HD" }
+        else if words.contains("DTS") { format = "DTS" }
+        else if name.contains("DDP") || name.contains("DD+") || name.contains("EAC3") { format = "DD+" }
+        else if name.contains("AAC") { format = "AAC" }
+        let channels = ["7.1", "5.1", "2.0"].first { name.contains($0) } ?? ""
+        return [format, channels].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private var video: String {
+        var list: [String] = []
+        if words.contains("DV") || words.contains("DOVI") { list.append("Dolby Vision") }
+        if !words.isDisjoint(with: ["HDR", "HDR10", "HDR10+"]) { list.append("HDR") }
+        if words.contains("REMUX") { list.append("Remux") }
+        return list.joined(separator: " · ")
+    }
+
+    private var languages: String {
+        let map = [("NL", "Dutch"), ("DUTCH", "Dutch"), ("ENG", "English"), ("ITA", "Italian"),
+                   ("FRE", "French"), ("FRENCH", "French"), ("GER", "German"), ("GERMAN", "German"),
+                   ("SPA", "Spanish"), ("LAT", "Spanish"), ("RUS", "Russian"), ("MULTI", "Multi")]
+        var list: [String] = []
+        for (tag, name) in map where words.contains(tag) && !list.contains(name) { list.append(name) }
+        return list.joined(separator: " / ")
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(0.18), in: Capsule())
     }
 
     var body: some View {
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(source.quality)
-                        .font(.title3.bold())
-                        .fixedSize()
-                        .foregroundStyle(.white)
-
-                    if let fileSize = source.fileSize, !fileSize.isEmpty {
-                        Text(fileSize)
-                            .font(.caption.weight(.semibold))
-                            .fixedSize()
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.white.opacity(0.12))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .clipShape(Capsule())
-                    }
-
+                HStack {
+                    Text(source.quality).font(.title3.weight(.heavy))
                     Spacer()
-
                     if source.isBest {
-                        Text(tr("BEST"))
+                        Text("★ MediaHub Pick")
                             .font(.caption2.bold())
-                            .fixedSize()
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(theme.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(theme.accent, in: RoundedRectangle(cornerRadius: 6))
                             .foregroundStyle(.black)
-                            .clipShape(Capsule())
                     }
                 }
-
-                Text(source.filename)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-                    .lineLimit(3)
+                Text(source.filename.replacingOccurrences(of: ".", with: " "))
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
-
-                Spacer(minLength: 4)
-
-                HStack {
-                    Text(source.provider)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.55))
+                if !languages.isEmpty {
+                    Label(languages, systemImage: "speaker.wave.2").font(.caption2.bold()).lineLimit(1)
+                }
+                if !video.isEmpty {
+                    Text(video).font(.caption2).opacity(0.75)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Text(source.provider).font(.caption2).opacity(0.7).lineLimit(1)
                     Spacer()
-                    Image(systemName: "play.fill")
-                        .font(.caption)
-                        .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.6))
+                    if !audio.isEmpty { pill(audio) }
+                    if let size = source.fileSize, !size.isEmpty { pill(size) }
                 }
             }
+            .foregroundStyle(.white)
             .padding(22)
-            .frame(width: cardSize.width, height: cardSize.height, alignment: .topLeading)
-            .background(Color.black.opacity(isFocused ? 0.75 : 0.4))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(isFocused ? Color.white : (source.isBest ? theme.accent.opacity(0.6) : Color.white.opacity(0.08)), lineWidth: isFocused ? 3 : 1)
-            )
-            .scaleEffect(isFocused ? 1.04 : 1.0)
-            .animation(.easeOut(duration: 0.16), value: isFocused)
+            #if os(tvOS)
+            .frame(width: 520, height: 260, alignment: .topLeading)
+            #else
+            .frame(width: 310, height: 170, alignment: .topLeading)
+            #endif
+            .background(Color.white.opacity(isFocused ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white, lineWidth: isFocused ? 4 : 0))
         }
         .buttonStyle(MHFlatButtonStyle())
         .focused($isFocused)
