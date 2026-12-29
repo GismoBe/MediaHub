@@ -108,7 +108,7 @@ struct MHCardRow: View {
                 .foregroundStyle(isFocused ? Color.black : .white)
                 .frame(width: 24)
 
-            Text(title)
+            Text(tr(title))
                 .font(.body.weight(.medium))
                 .foregroundStyle(isFocused ? Color.black : .white)
 
