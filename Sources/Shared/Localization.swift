@@ -10,6 +10,8 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Directed by|Regie
+    Ratings and awards|Scores en prijzen
     Choose an episode to see streams|Kies een aflevering om streams te zien
     When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video.|Als dit aan staat, worden ondertitels opgehaald bij OpenSubtitles en over het beeld getoond.
     This is how your subtitles will look.|Zo zien je ondertitels eruit.
