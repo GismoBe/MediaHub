@@ -91,6 +91,10 @@ struct AetherEnginePlayerView: View {
     var subtitleURL: URL? = nil
     var subtitles: [SubtitleTrack] = []
     var quality = ""
+    var info = ""
+
+    @State private var delay = 0.0          // ondertitels later (+) of eerder (-)
+    @AppStorage("subtitlesLanguage") private var wantedLanguage = "Off"
 
     @State private var choice = ""          // "", "ext:<url>" of "emb:<nummer>"
     @State private var showIntro = true
@@ -117,7 +121,8 @@ struct AetherEnginePlayerView: View {
                     .ignoresSafeArea()
                 MHPlayerControls(engine: engine, clock: engine.clock, title: title,
                                  subtitles: subtitles, choice: choice, onChoose: choose,
-                                 onTime: showSubtitle, onClose: close)
+                                 info: info, wanted: wantedLanguage, delay: $delay,
+                                 onTime: { showSubtitle(at: $0 - delay) }, onClose: close)
             } else if let failure {
                 Text(failure).foregroundStyle(.white).padding(40)
             } else {
@@ -356,6 +361,9 @@ private struct MHPlayerControls: View {
     let subtitles: [SubtitleTrack]
     let choice: String
     let onChoose: (String) -> Void
+    let info: String
+    let wanted: String
+    @Binding var delay: Double
     let onTime: (Double) -> Void
     let onClose: () -> Void
 
@@ -431,22 +439,38 @@ private struct MHPlayerControls: View {
         }
     }
 
+    private var missingLanguage: Bool {
+        guard let code = OpenSubtitlesService.languageCode(for: wanted) else { return false }
+        return !subtitles.contains { $0.lang == code }
+    }
+
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr("Audio and subtitles")).font(.title3.weight(.heavy))
-            Text(title).font(.caption).opacity(0.8).lineLimit(1).padding(.bottom, 12)
+            Text(tr("Picture, audio and subtitles")).font(.headline.weight(.heavy))
+            Text(title).font(.caption).opacity(0.85).lineLimit(1)
+            if !info.isEmpty { Text(info).font(.caption2).opacity(0.7).lineLimit(2) }
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    section("AUDIO")
+                VStack(alignment: .leading, spacing: 2) {
+                    section("AUDIO", "waveform")
                     ForEach(engine.audioTracks) { track in
                         row("a\(track.id)", track.name, selected: engine.activeAudioTrackIndex == track.id) {
                             engine.selectAudioTrack(index: track.id)
                         }
                     }
-                    section(tr("Subtitles").uppercased())
+                    section(tr("SPEED"), "speedometer")
+                    ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { speed in
+                        row("s\(speed)", speed == 1 ? tr("Normal") : "\(speed.formatted())×",
+                            selected: engine.playbackRate == Float(speed)) {
+                            engine.setRate(Float(speed))
+                        }
+                    }
+                    section(tr("Subtitles").uppercased(), "captions.bubble")
+                    if missingLanguage {
+                        Text(tr("No subtitles found in your language.")).font(.caption2).foregroundStyle(.yellow)
+                    }
                     row("off", tr("Off"), selected: choice.isEmpty) { onChoose("") }
-                    ForEach(Array(subtitles.prefix(8).enumerated()), id: \.element.id) { n, sub in
-                        row("x" + sub.id, "\(sub.lang.uppercased()) \(n + 1) (OpenSubtitles)",
+                    ForEach(Array(subtitles.prefix(6).enumerated()), id: \.element.id) { n, sub in
+                        row("x" + sub.id, "\(languageName(sub.lang)) \(n + 1) (OpenSubtitles)",
                             selected: choice == "ext:" + sub.url) { onChoose("ext:" + sub.url) }
                     }
                     ForEach(engine.subtitleTracks) { track in
@@ -454,14 +478,20 @@ private struct MHPlayerControls: View {
                             onChoose("emb:\(track.id)")
                         }
                     }
+                    if !choice.isEmpty {
+                        Text(tr("Timing") + String(format: ": %+.1f s", delay)).font(.caption2).opacity(0.7).padding(.top, 10)
+                        row("early", tr("Show subtitles earlier"), selected: false) { delay -= 0.5 }
+                        row("late", tr("Show subtitles later"), selected: false) { delay += 0.5 }
+                    }
                 }
                 .padding(12)
             }
         }
-        .padding(32)
+        .padding(28)
         .foregroundStyle(.white)
-        .frame(maxWidth: 700)
-        .background(Color(hex: "#1B2A52").opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
+        .frame(maxWidth: 620)
+        .background(Color(hex: "#2B3A63").opacity(0.82), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.35), lineWidth: 1))
         .padding(50)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         #if os(tvOS)
@@ -473,8 +503,16 @@ private struct MHPlayerControls: View {
         }
     }
 
-    private func section(_ text: String) -> some View {
-        Text(text).font(.caption.weight(.heavy)).tracking(2).opacity(0.65).padding(.top, 18)
+    private func languageName(_ code: String) -> String {
+        Locale(identifier: tr("en")).localizedString(forLanguageCode: code)?.capitalized ?? code.uppercased()
+    }
+
+    private func section(_ text: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+            Label(text, systemImage: icon).font(.caption2.weight(.heavy)).tracking(2).opacity(0.75)
+        }
+        .padding(.top, 16)
     }
 
     private func row(_ id: String, _ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -509,14 +547,14 @@ private struct MHPanelRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+            Image(systemName: selected ? "checkmark.square.fill" : "square")
             Text(text).lineLimit(1)
             Spacer()
         }
-        .font(.callout.weight(.semibold))
+        .font(.caption.weight(.semibold))
         .foregroundStyle(isFocused ? Color.black : .white)
         .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.vertical, 10)
         .background(isFocused ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 10))
     }
 }
