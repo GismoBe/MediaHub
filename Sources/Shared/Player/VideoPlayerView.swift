@@ -60,7 +60,6 @@ enum PlayerRouter {
                 }
             }
         case .native:
-            // Native Player: nativeplayer://x-callback-url/play?url=...&filename=...
             var link = "nativeplayer://x-callback-url/play?url=\(encode(urlString))"
             link += "&filename=\(encode(title))"
             guard let nativeURL = URL(string: link) else {
@@ -93,10 +92,10 @@ struct AetherEnginePlayerView: View {
     var quality = ""
     var info = ""
 
-    @State private var delay = 0.0          // ondertitels later (+) of eerder (-)
+    @State private var delay = 0.0
     @AppStorage("subtitlesLanguage") private var wantedLanguage = "Off"
 
-    @State private var choice = ""          // "", "ext:<url>" of "emb:<nummer>"
+    @State private var choice = ""
     @State private var showIntro = true
 
     @Environment(\.dismiss) var dismiss
@@ -131,7 +130,6 @@ struct AetherEnginePlayerView: View {
                     .foregroundColor(.white)
             }
 
-            // Ondertitel-overlay met live stijlinstellingen
             if !currentSubtitleText.isEmpty {
                 VStack {
                     Spacer()
@@ -150,7 +148,6 @@ struct AetherEnginePlayerView: View {
                 .allowsHitTesting(false)
             }
 
-            // "Nu te zien"-scherm tot het beeld er is
             if showIntro && failure == nil {
                 ZStack {
                     MHBackground()
@@ -178,7 +175,7 @@ struct AetherEnginePlayerView: View {
     }
 
     #if os(tvOS)
-    private let tvScale: CGFloat = 2.2   // leesbaar vanaf de zetel
+    private let tvScale: CGFloat = 2.2
     #else
     private let tvScale: CGFloat = 1
     #endif
@@ -223,7 +220,6 @@ struct AetherEnginePlayerView: View {
             currentSubtitleText = subtitleCues.first { seconds >= $0.start && seconds <= $0.end }?.text ?? ""
             return
         }
-        // Ondertitels uit het videobestand zelf (alleen tekst, geen plaatjes)
         let cues = engine?.subtitleCues.filter { seconds >= $0.startTime && seconds <= $0.endTime } ?? []
         currentSubtitleText = cues.compactMap { cue -> String? in
             switch cue.body {
@@ -251,7 +247,6 @@ struct AetherEnginePlayerView: View {
         }
     }
 
-    /// Simpele parser voor SRT en VTT bestanden.
     private func parseSubtitles(_ content: String) -> [MHCue] {
         let normalized = content.replacingOccurrences(of: "\r\n", with: "\n")
         let blocks = normalized.components(separatedBy: "\n\n")
@@ -297,7 +292,6 @@ struct AetherEnginePlayerView: View {
         return hours * 3600 + minutes * 60 + seconds
     }
 
-    // MARK: - Stijlinstellingen uit SubtitlesSettingsView
     private var subtitleFontSize: CGFloat {
         switch selectedSize {
         case "Small": return 14
@@ -353,7 +347,6 @@ struct AetherEnginePlayerView: View {
     }
 }
 
-/// Bediening boven het beeld: de engine levert zelf geen knoppen.
 private struct MHPlayerControls: View {
     @ObservedObject var engine: AetherEngine
     @ObservedObject var clock: PlaybackClock
@@ -370,29 +363,29 @@ private struct MHPlayerControls: View {
     @State private var visible = true
     @State private var showAudio = false
     @State private var activity = 0
+    @State private var currentRate: Float = 1.0
     @FocusState private var focusedRow: String?
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // Vangt de afstandsbediening of aanraking op
             if !showAudio {
-            Button {
-                engine.togglePlayPause()
-                wake()
-            } label: {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-            }
-            .buttonStyle(MHFlatButtonStyle())
-            #if os(tvOS)
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: skip(-10)
-                case .right: skip(10)
-                case .down, .up: showAudio = true; wake()
-                default: wake()
+                Button {
+                    engine.togglePlayPause()
+                    wake()
+                } label: {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                 }
-            }
-            #endif
+                .buttonStyle(MHFlatButtonStyle())
+                #if os(tvOS)
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .left: skip(-10)
+                    case .right: skip(10)
+                    case .down, .up: showAudio = true; wake()
+                    default: wake()
+                    }
+                }
+                #endif
             }
 
             if !showAudio && (visible || engine.state == .paused) {
@@ -444,8 +437,9 @@ private struct MHPlayerControls: View {
     private func speedRow(_ speed: Float) -> some View {
         let id: String = "s" + String(speed)
         let label: String = speed == 1 ? tr("Normal") : String(speed) + "×"
-        let selected: Bool = engine.playbackRate == speed
+        let selected: Bool = currentRate == speed
         return row(id, label, selected: selected) {
+            currentRate = speed
             engine.setRate(speed)
         }
     }
