@@ -38,7 +38,7 @@ struct MediaDetailView: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        700
+        860
         #else
         300
         #endif
@@ -117,37 +117,7 @@ struct MediaDetailView: View {
                                 .foregroundStyle(.white)
                                 .lineLimit(2)
 
-                            HStack(spacing: 10) {
-                                if let rating = current.imdbRating, !rating.isEmpty {
-                                    Label(rating, systemImage: "star.fill")
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(.yellow)
-                                }
-                                if let year = current.releaseInfo, !year.isEmpty {
-                                    Text("· \(year)")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.white.opacity(0.85))
-                                }
-                                if let runtime = current.runtime, !runtime.isEmpty {
-                                    Text("· \(runtime)")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.white.opacity(0.85))
-                                }
-                                if let genres = current.genres, !genres.isEmpty {
-                                    Text("· \(genres.prefix(3).joined(separator: ", "))")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.white.opacity(0.75))
-                                        .lineLimit(1)
-                                }
-                            }
-
-                            if let description = current.description, !description.isEmpty {
-                                Text(description)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.82))
-                                    .lineLimit(3)
-                                    .frame(maxWidth: 780, alignment: .leading)
-                            }
+                            DetailInfoView(item: current)
 
                             QualityBadges(names: fetchedStreams.map(\.filename),
                                           has4K: fetchedStreams.contains { $0.quality == "4K" })

@@ -493,6 +493,8 @@ struct PreferencesView: View {
                         .foregroundStyle(.white)
                     #endif
 
+                    RatingKeysView()
+
                     MHSectionHeader(title: "Language")
 
                     HStack(spacing: 12) {
