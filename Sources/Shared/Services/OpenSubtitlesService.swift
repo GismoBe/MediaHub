@@ -59,12 +59,17 @@ enum OpenSubtitlesService {
             }
 
             if let targetCode = languageCode(for: preferredLanguage) {
-                let matching = tracks.filter { $0.lang == targetCode || $0.lang.hasPrefix(targetCode.prefix(2)) }
+                // Dezelfde taal komt onder verschillende codes voor
+                let aliases = ["dut": ["dut", "nld", "nl"], "fre": ["fre", "fra", "fr"],
+                               "ger": ["ger", "deu", "de"], "chi": ["chi", "zho", "zh"]]
+                let codes = aliases[targetCode] ?? [targetCode, String(targetCode.prefix(2))]
+                let matching = tracks.filter { codes.contains($0.lang) }
+                    .map { SubtitleTrack(id: $0.id, lang: targetCode, url: $0.url) }
                 if !matching.isEmpty { return Array(matching.prefix(6)) }
             }
 
             // Anders: Nederlands, Engels en Frans eerst
-            let order = ["dut": 0, "eng": 1, "fre": 2]
+            let order = ["dut": 0, "nld": 0, "eng": 1, "fre": 2]
             return Array(tracks.sorted { order[$0.lang, default: 9] < order[$1.lang, default: 9] }.prefix(10))
         } catch {
             print("OpenSubtitles error: \(error)")
