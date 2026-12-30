@@ -10,6 +10,8 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    All|Alles
+    KNOWN FOR|BEKEND VAN
     Directed by|Regie
     Ratings and awards|Scores en prijzen
     Choose an episode to see streams|Kies een aflevering om streams te zien
