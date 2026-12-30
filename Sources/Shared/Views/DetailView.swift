@@ -9,7 +9,14 @@ struct MediaDetailView: View {
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
     @State private var activeQuality = ""
+    @State private var activeInfo = ""
     @State private var episodeChosen = false
+    @State private var qualityFilter = ""
+
+    private var shownStreams: [FetchedStream] {
+        let list = fetchedStreams.filter { qualityFilter.isEmpty || $0.quality == qualityFilter }
+        return list.isEmpty ? fetchedStreams : list
+    }
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -38,7 +45,7 @@ struct MediaDetailView: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        860
+        940
         #else
         300
         #endif
@@ -109,13 +116,14 @@ struct MediaDetailView: View {
                         .clipped()
                         .overlay(LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.45), .clear],
                                             startPoint: .leading, endPoint: .trailing))
-            .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
 
                         VStack(alignment: .leading, spacing: 10) {
                             Text(current.name.uppercased())
                                 .font(.system(size: titleSize, weight: .heavy))
                                 .foregroundStyle(.white)
                                 .lineLimit(2)
+                                .frame(maxWidth: 1100, alignment: .leading)
 
                             DetailInfoView(item: current)
 
@@ -193,11 +201,18 @@ struct MediaDetailView: View {
                         }
                         .padding(.horizontal, 40)
                         .padding(.bottom, 28)
+                        #if os(tvOS)
+                        .padding(.horizontal, 80)
+                        #endif
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: heroHeight)
                     .clipped()
+                    #if os(tvOS)
+                    .padding(.horizontal, -80)
+                    .padding(.top, -60)
+                    #endif
 
                     VStack(alignment: .leading, spacing: 30) {
                         if !availableSeasons.isEmpty {
@@ -308,9 +323,21 @@ struct MediaDetailView: View {
                                     .background(Color.white.opacity(0.06))
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
                             } else {
+                                HStack(spacing: 14) {
+                                    ForEach(["", "4K", "1080p", "720p"], id: \.self) { quality in
+                                        let count = fetchedStreams.filter { quality.isEmpty || $0.quality == quality }.count
+                                        if count > 0 {
+                                            MHChipButton(title: "\(quality.isEmpty ? tr("All") : quality) \(count)",
+                                                         isSelected: qualityFilter == quality, accent: theme.accent) {
+                                                qualityFilter = quality
+                                            }
+                                        }
+                                    }
+                                }
+
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 18) {
-                                        ForEach(fetchedStreams) { source in
+                                        ForEach(shownStreams) { source in
                                             MHStreamCard(
                                                 source: source,
                                                 theme: theme,
@@ -341,6 +368,9 @@ struct MediaDetailView: View {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 22) {
                                         ForEach(tmdbCast) { actor in
+                                            NavigationLink {
+                                                PersonView(personId: actor.id, name: actor.name, cinemeta: cinemeta)
+                                            } label: {
                                             VStack(spacing: 8) {
                                                 AsyncImage(url: actor.profileURL) { image in
                                                     image.resizable().scaledToFill()
@@ -370,6 +400,8 @@ struct MediaDetailView: View {
                                                         .frame(width: castWidth)
                                                 }
                                             }
+                                            }
+                                            .buttonStyle(MHFlatButtonStyle())
                                         }
                                     }
                                     .padding(.vertical, 4)
@@ -423,7 +455,8 @@ struct MediaDetailView: View {
                     title: activeStreamTitle,
                     subtitleURL: selectedSubtitleURL,
                     subtitles: subtitles,
-                    quality: activeQuality
+                    quality: activeQuality,
+                    info: activeInfo
                 )
             }
         }
@@ -436,7 +469,7 @@ struct MediaDetailView: View {
 
     private var castAvatarSize: CGFloat {
         #if os(tvOS)
-        88
+        170
         #else
         64
         #endif
@@ -444,7 +477,7 @@ struct MediaDetailView: View {
 
     private var castWidth: CGFloat {
         #if os(tvOS)
-        118
+        210
         #else
         76
         #endif
@@ -497,7 +530,11 @@ struct MediaDetailView: View {
         }
         let finalURLString = downloadManager.localFileURL(for: urlString)?.absoluteString ?? urlString
         activeStreamTitle = title
-        activeQuality = fetchedStreams.first { $0.url == urlString }?.quality ?? ""
+        let chosen = fetchedStreams.first { $0.url == urlString }
+        activeQuality = chosen?.quality ?? ""
+        let upper = (chosen?.filename ?? "").uppercased()
+        let tags = ["HEVC", "H265", "H264", "AV1", "HDR", "REMUX", "ATMOS", "DTS", "DDP", "AAC"].filter { upper.contains($0) }
+        activeInfo = ([chosen?.fileSize ?? "", activeQuality] + tags).filter { !$0.isEmpty }.joined(separator: " · ")
         PlayerRouter.play(
             urlString: finalURLString,
             title: title,
