@@ -18,7 +18,7 @@ struct ContentView: View {
         ZStack {
             bgColor.ignoresSafeArea()
 
-            if !didSelectProfile && !autoSelectDefault {
+            if hubStore.profiles.isEmpty || (!didSelectProfile && !autoSelectDefault) {
                 ProfilePickerView {
                     withAnimation(.easeInOut) {
                         didSelectProfile = true
