@@ -439,6 +439,17 @@ private struct MHPlayerControls: View {
         }
     }
 
+    private let speeds: [Float] = [0.75, 1.0, 1.25, 1.5, 2.0]
+
+    private func speedRow(_ speed: Float) -> some View {
+        let id: String = "s" + String(speed)
+        let label: String = speed == 1 ? tr("Normal") : String(speed) + "×"
+        let selected: Bool = engine.playbackRate == speed
+        return row(id, label, selected: selected) {
+            engine.setRate(speed)
+        }
+    }
+
     private var missingLanguage: Bool {
         guard let code = OpenSubtitlesService.languageCode(for: wanted) else { return false }
         return !subtitles.contains { $0.lang == code }
@@ -458,14 +469,8 @@ private struct MHPlayerControls: View {
                         }
                     }
                     section(tr("SPEED"), "speedometer")
-                                        ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { speed in
-                        let label = speed == 1 ? tr("Normal") : "\(speed.formatted())×"
-                        let rate = Float(speed)
-                        let isSelected = engine.playbackRate == rate
-                        row("s\(speed)", label, selected: isSelected) {
-                            engine.setRate(rate)
-                        }
-                    }
+                    ForEach(speeds, id: \.self) { speed in
+                        speedRow(speed)
                     }
                     section(tr("Subtitles").uppercased(), "captions.bubble")
                     if missingLanguage {
