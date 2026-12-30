@@ -10,6 +10,13 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    en|nl
+    Picture, audio and subtitles|Beeld, audio en ondertitels
+    SPEED|SNELHEID
+    No subtitles found in your language.|Geen ondertitels in jouw taal gevonden.
+    Timing|Timing
+    Show subtitles earlier|Ondertitels eerder tonen
+    Show subtitles later|Ondertitels later tonen
     All|Alles
     KNOWN FOR|BEKEND VAN
     Directed by|Regie
