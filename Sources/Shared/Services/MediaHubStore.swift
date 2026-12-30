@@ -25,10 +25,7 @@ class MediaHubStore: ObservableObject {
     @Published var watchedEpisodes: Set<String> = [] {
         didSet { saveWatchedEpisodes() }
     }
-    @Published var profiles: [UserProfile] = [
-        UserProfile(id: "default", name: "Gismo", avatarColorHex: "#2DD4BF", isKids: false),
-        UserProfile(id: "kids", name: "Kids", avatarColorHex: "#F59E0B", isKids: true)
-    ] {
+    @Published var profiles: [UserProfile] = [] {
         didSet { saveProfiles() }
     }
     @Published var activeProfileId: String = "default" {
@@ -39,7 +36,8 @@ class MediaHubStore: ObservableObject {
     }
 
     var activeProfile: UserProfile {
-        profiles.first(where: { $0.id == activeProfileId }) ?? profiles[0]
+        profiles.first(where: { $0.id == activeProfileId }) ?? profiles.first
+            ?? UserProfile(id: "default", name: "MediaHub", avatarColorHex: "#2DD4BF", isKids: false)
     }
 
     init() {
@@ -109,7 +107,6 @@ class MediaHubStore: ObservableObject {
     }
 
     func deleteProfile(_ profile: UserProfile) {
-        guard profiles.count > 1 else { return }
         profiles.removeAll { $0.id == profile.id }
         if activeProfileId == profile.id, let first = profiles.first {
             activeProfileId = first.id
