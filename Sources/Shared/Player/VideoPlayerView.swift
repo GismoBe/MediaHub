@@ -263,3 +263,291 @@ struct AetherEnginePlayerView: View {
             let timeParts = lines[timeLineIndex].components(separatedBy: "-->")
             guard timeParts.count == 2,
                   let start = parseTimestamp(timeParts[0]),
+                  let end = parseTimestamp(timeParts[1]) else { continue }
+
+            let textLines = lines.dropFirst(timeLineIndex + 1)
+            let rawText = textLines.joined(separator: "\n")
+            let cleanText = rawText.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if !cleanText.isEmpty {
+                result.append(MHCue(start: start, end: end, text: cleanText))
+            }
+        }
+        return result
+    }
+
+    private func parseTimestamp(_ string: String) -> TimeInterval? {
+        let cleaned = string
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+            .components(separatedBy: " ").first ?? ""
+        let parts = cleaned.components(separatedBy: ":")
+        guard parts.count == 3,
+              let hours = Double(parts[0]),
+              let minutes = Double(parts[1]),
+              let seconds = Double(parts[2]) else {
+            if parts.count == 2,
+               let minutes = Double(parts[0]),
+               let seconds = Double(parts[1]) {
+                return minutes * 60 + seconds
+            }
+            return nil
+        }
+        return hours * 3600 + minutes * 60 + seconds
+    }
+
+    // MARK: - Stijlinstellingen uit SubtitlesSettingsView
+    private var subtitleFontSize: CGFloat {
+        switch selectedSize {
+        case "Small": return 14
+        case "Medium small": return 16
+        case "Large": return 22
+        case "Larger": return 25
+        case "Huge": return 28
+        default: return 19
+        }
+    }
+
+    private var subtitleColor: Color {
+        switch selectedColor {
+        case "Yellow": return .yellow
+        case "Cyan": return .cyan
+        case "Green": return .green
+        default: return .white
+        }
+    }
+
+    private var subtitleOutlineRadius: CGFloat {
+        switch selectedOutline {
+        case "None": return 0
+        case "Thin": return 1.5
+        case "Medium": return 3
+        case "Thick": return 5
+        case "Heavy": return 7
+        default: return 1.5
+        }
+    }
+
+    private var subtitleOutlineOpacity: Double {
+        selectedOutline == "None" ? 0 : 0.95
+    }
+
+    private var subtitleBackgroundOpacity: Double {
+        switch selectedBackground {
+        case "25%": return 0.25
+        case "50%": return 0.50
+        case "75%": return 0.75
+        case "Solid": return 1.0
+        default: return 0.0
+        }
+    }
+
+    private var subtitleBottomPadding: CGFloat {
+        switch selectedPosition {
+        case "Bottom": return 44
+        case "Higher": return 120
+        case "Highest": return 165
+        default: return 78
+        }
+    }
+}
+
+/// Bediening boven het beeld: de engine levert zelf geen knoppen.
+private struct MHPlayerControls: View {
+    @ObservedObject var engine: AetherEngine
+    @ObservedObject var clock: PlaybackClock
+    let title: String
+    let subtitles: [SubtitleTrack]
+    let choice: String
+    let onChoose: (String) -> Void
+    let info: String
+    let wanted: String
+    @Binding var delay: Double
+    let onTime: (Double) -> Void
+    let onClose: () -> Void
+
+    @State private var visible = true
+    @State private var showAudio = false
+    @State private var activity = 0
+    @FocusState private var focusedRow: String?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Vangt de afstandsbediening of aanraking op
+            if !showAudio {
+            Button {
+                engine.togglePlayPause()
+                wake()
+            } label: {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(MHFlatButtonStyle())
+            #if os(tvOS)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: skip(-10)
+                case .right: skip(10)
+                case .down, .up: showAudio = true; wake()
+                default: wake()
+                }
+            }
+            #endif
+            }
+
+            if !showAudio && (visible || engine.state == .paused) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(title).font(.headline).lineLimit(1)
+                    ProgressView(value: min(max(clock.currentTime, 0), max(engine.duration, 1)),
+                                 total: max(engine.duration, 1))
+                        .tint(.white)
+                    HStack(spacing: 24) {
+                        Image(systemName: engine.state == .paused ? "play.fill" : "pause.fill")
+                        Text(timeText(clock.currentTime))
+                        Spacer()
+                        Text(timeText(engine.duration))
+                    }
+                    .font(.caption.monospacedDigit())
+
+                    #if !os(tvOS)
+                    HStack(spacing: 30) {
+                        Button("Sluiten") { onClose() }
+                        Button("-10 s") { skip(-10) }
+                        Button("+10 s") { skip(10) }
+                        Button("Audio & CC") { showAudio.toggle() }
+                    }
+                    #endif
+                }
+                .foregroundStyle(.white)
+                .padding(40)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                           startPoint: .top, endPoint: .bottom))
+            }
+            if showAudio { panel }
+        }
+        .ignoresSafeArea()
+        #if os(tvOS)
+        .onPlayPauseCommand { engine.togglePlayPause(); wake() }
+        .onExitCommand {
+            if showAudio { showAudio = false } else { onClose() }
+        }
+        #endif
+        .onChange(of: clock.sourceTime) { _, time in onTime(time) }
+        .task(id: activity) {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { visible = false }
+        }
+    }
+
+    private var missingLanguage: Bool {
+        guard let code = OpenSubtitlesService.languageCode(for: wanted) else { return false }
+        return !subtitles.contains { $0.lang == code }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(tr("Picture, audio and subtitles")).font(.headline.weight(.heavy))
+            Text(title).font(.caption).opacity(0.85).lineLimit(1)
+            if !info.isEmpty { Text(info).font(.caption2).opacity(0.7).lineLimit(2) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    section("AUDIO", "waveform")
+                    ForEach(engine.audioTracks) { track in
+                        row("a\(track.id)", track.name, selected: engine.activeAudioTrackIndex == track.id) {
+                            engine.selectAudioTrack(index: track.id)
+                        }
+                    }
+                    section(tr("Subtitles").uppercased(), "captions.bubble")
+                    if missingLanguage {
+                        Text(tr("No subtitles found in your language.")).font(.caption2).foregroundStyle(.yellow)
+                    }
+                    row("off", tr("Off"), selected: choice.isEmpty) { onChoose("") }
+                    ForEach(Array(subtitles.prefix(6).enumerated()), id: \.element.id) { n, sub in
+                        row("x" + sub.id, "\(languageName(sub.lang)) \(n + 1) (OpenSubtitles)",
+                            selected: choice == "ext:" + sub.url) { onChoose("ext:" + sub.url) }
+                    }
+                    ForEach(engine.subtitleTracks) { track in
+                        row("e\(track.id)", track.name, selected: choice == "emb:\(track.id)") {
+                            onChoose("emb:\(track.id)")
+                        }
+                    }
+                    if !choice.isEmpty {
+                        Text(tr("Timing") + String(format: ": %+.1f s", delay)).font(.caption2).opacity(0.7).padding(.top, 10)
+                        row("early", tr("Show subtitles earlier"), selected: false) { delay -= 0.5 }
+                        row("late", tr("Show subtitles later"), selected: false) { delay += 0.5 }
+                    }
+                }
+                .padding(12)
+            }
+        }
+        .padding(28)
+        .foregroundStyle(.white)
+        .frame(maxWidth: 620)
+        .background(Color(hex: "#2B3A63").opacity(0.82), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.35), lineWidth: 1))
+        .padding(50)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        #if os(tvOS)
+        .focusSection()
+        #endif
+        .task {
+            try? await Task.sleep(for: .milliseconds(150))
+            focusedRow = "off"
+        }
+    }
+
+    private func languageName(_ code: String) -> String {
+        Locale(identifier: tr("en")).localizedString(forLanguageCode: code)?.capitalized ?? code.uppercased()
+    }
+
+    private func section(_ text: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+            Label(text, systemImage: icon).font(.caption2.weight(.heavy)).tracking(2).opacity(0.75)
+        }
+        .padding(.top, 16)
+    }
+
+    private func row(_ id: String, _ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            MHPanelRow(text: text, selected: selected)
+        }
+        .buttonStyle(MHFlatButtonStyle())
+        .focused($focusedRow, equals: id)
+    }
+
+    private func wake() {
+        visible = true
+        activity += 1
+    }
+
+    private func skip(_ seconds: Double) {
+        wake()
+        let target = max(0, clock.currentTime + seconds)
+        Task { await engine.seek(to: target) }
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        let t = Int(max(0, seconds.isFinite ? seconds : 0))
+        return String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+    }
+}
+
+private struct MHPanelRow: View {
+    let text: String
+    let selected: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: selected ? "checkmark.square.fill" : "square")
+            Text(text).lineLimit(1)
+            Spacer()
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(isFocused ? Color.black : .white)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(isFocused ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
