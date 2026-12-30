@@ -458,11 +458,14 @@ private struct MHPlayerControls: View {
                         }
                     }
                     section(tr("SPEED"), "speedometer")
-                    ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { speed in
-                        row("s\(speed)", speed == 1 ? tr("Normal") : "\(speed.formatted())×",
-                            selected: engine.playbackRate == Float(speed)) {
-                            engine.setRate(Float(speed))
+                                        ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { speed in
+                        let label = speed == 1 ? tr("Normal") : "\(speed.formatted())×"
+                        let rate = Float(speed)
+                        let isSelected = engine.playbackRate == rate
+                        row("s\(speed)", label, selected: isSelected) {
+                            engine.setRate(rate)
                         }
+                    }
                     }
                     section(tr("Subtitles").uppercased(), "captions.bubble")
                     if missingLanguage {
