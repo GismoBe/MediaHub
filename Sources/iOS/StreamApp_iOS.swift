@@ -4,7 +4,7 @@ import SwiftUI
 struct StreamApp_iOS: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MHSplash { ContentView() }
         }
     }
 }
