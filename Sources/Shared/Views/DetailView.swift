@@ -154,6 +154,7 @@ struct MediaDetailView: View {
     private var detailContent: some View {
         ZStack {
             MHBackground()
+            MHPosterTint(url: current.poster)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
@@ -613,9 +614,9 @@ struct MHChipButton: View {
                 .padding(.vertical, 10)
                 .background(isFocused ? Color.white : (isSelected ? accent : Color.white.opacity(0.14)))
                 .foregroundStyle(isFocused || isSelected ? .black : .white)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .clipShape(Capsule())
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10)
+                    Capsule()
                         .stroke(isFocused ? Color.white : Color.clear, lineWidth: 2)
                 )
                 .scaleEffect(isFocused ? 1.04 : 1.0)

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreImage
 
 /// Zacht vallende sneeuw achter de inhoud.
 struct SnowView: View {
@@ -31,7 +32,8 @@ struct MHBackground: View {
         let theme = AppTheme(rawValue: appThemeRaw) ?? .mediaHub
         ZStack {
             LinearGradient(colors: theme.gradient, startPoint: .top, endPoint: .bottom)
-            if theme.hasSnow { SnowView() }
+            Color.black.opacity(0.35)
+            if theme.hasSnow && [12, 1, 2].contains(Calendar.current.component(.month, from: Date())) { SnowView() }
         }
         .ignoresSafeArea()
     }
@@ -45,5 +47,61 @@ struct MHTabBackground: View {
         #else
         MHBackground()
         #endif
+    }
+}
+
+/// Kleurt de achtergrond mee met de hoofdkleur van de poster.
+struct MHPosterTint: View {
+    let url: String?
+    @State private var color = Color.clear
+
+    var body: some View {
+        LinearGradient(colors: [.clear, color.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .task(id: url) {
+                color = .clear
+                guard let link = URL(string: url ?? ""),
+                      let (data, _) = try? await URLSession.shared.data(from: link),
+                      let image = CIImage(data: data),
+                      let output = CIFilter(name: "CIAreaAverage", parameters: [
+                        kCIInputImageKey: image, kCIInputExtentKey: CIVector(cgRect: image.extent)])?.outputImage
+                else { return }
+                var p = [UInt8](repeating: 0, count: 4)
+                CIContext().render(output, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                   format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+                withAnimation(.easeIn(duration: 0.6)) {
+                    color = Color(red: Double(p[0]) / 255, green: Double(p[1]) / 255, blue: Double(p[2]) / 255)
+                }
+            }
+    }
+}
+
+/// Korte openingsanimatie met het logo.
+struct MHSplash<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var shown = false
+    @State private var done = false
+
+    var body: some View {
+        ZStack {
+            content().disabled(!done)
+            if !done {
+                ZStack {
+                    Color(red: 0.03, green: 0.05, blue: 0.09).ignoresSafeArea()
+                    Label("MediaHub", systemImage: "play.circle.fill")
+                        .font(.system(size: 64, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .scaleEffect(shown ? 1 : 0.8)
+                        .opacity(shown ? 1 : 0)
+                }
+                .transition(.opacity)
+            }
+        }
+        .task {
+            withAnimation(.easeOut(duration: 0.8)) { shown = true }
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            withAnimation(.easeInOut(duration: 0.5)) { done = true }
+        }
     }
 }

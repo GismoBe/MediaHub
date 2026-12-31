@@ -178,11 +178,11 @@ struct ProfilePickerView: View {
                 }
             }
         }
-        .sheet(isPresented: $showAddSheet) {
+        .fullScreenCover(isPresented: $showAddSheet) {
             AddProfileSheet(theme: theme)
                 .environmentObject(hubStore)
         }
-        .sheet(item: Binding(
+        .fullScreenCover(item: Binding(
             get: { editingProfileID.map { IdentifiableProfileID(id: $0) } },
             set: { editingProfileID = $0?.id }
         )) { wrapper in
@@ -334,124 +334,105 @@ private struct AddProfileSheet: View {
     let theme: AppTheme
 
     @State private var name = ""
-    @State private var selectedEmoji = "🦊"
-    @State private var selectedColorHex = "#C2410C"
+    @State private var emoji = "🦊"
+    @State private var colorHex = "#E8683C"
     @State private var isKids = false
-    @FocusState private var isKidsFocused: Bool
 
-    private let colorOptions = ["#C2410C", "#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
+    private let colors = ["#E8683C", "#E5484D", "#F5A524", "#30A46C", "#12A5B5", "#2F7CF6", "#6E56CF", "#D6409F", "#64748B"]
+
+    #if os(tvOS)
+    private let tile: CGFloat = 76
+    private let preview: CGFloat = 260
+    #else
+    private let tile: CGFloat = 46
+    private let preview: CGFloat = 110
+    #endif
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func title(_ text: String) -> some View {
+        Text(tr(text).uppercased()).font(.caption2.weight(.heavy)).tracking(1.5).opacity(0.6)
+    }
+
+    private var card: some View {
+        VStack(spacing: 22) {
+            Text(tr("Nieuw profiel")).font(.title2.bold())
+            Circle()
+                .fill(Color(hex: colorHex))
+                .frame(width: preview, height: preview)
+                .overlay(Text(emoji).font(.system(size: preview * 0.5)))
+                .shadow(color: Color(hex: colorHex).opacity(0.7), radius: 40)
+            Text(trimmed.isEmpty ? tr("Naam") : trimmed)
+                .font(.title3.bold()).lineLimit(1)
+                .opacity(trimmed.isEmpty ? 0.4 : 1)
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            title("Naam")
+            TextField(tr("Naam"), text: $name)
+
+            title("Kies een icoontje").padding(.top, 10)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: tile + 10), spacing: 12)], alignment: .leading, spacing: 12) {
+                ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { item in
+                    Button { emoji = item } label: {
+                        Text(item).font(.system(size: tile * 0.5))
+                            .frame(width: tile, height: tile)
+                            .background(Color.white.opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(MHRingStyle(selected: emoji == item))
+                }
+            }
+
+            title("Achtergrondkleur").padding(.top, 10)
+            HStack(spacing: 10) {
+                ForEach(colors, id: \.self) { hex in
+                    Button { colorHex = hex } label: {
+                        Circle().fill(Color(hex: hex)).frame(width: tile * 0.65, height: tile * 0.65)
+                    }
+                    .buttonStyle(MHRingStyle(selected: colorHex == hex))
+                }
+            }
+
+            HStack(spacing: 20) {
+                Button { create() } label: { Label(tr("Opslaan"), systemImage: "checkmark") }
+                    .disabled(trimmed.isEmpty)
+                Button(tr("Annuleer")) { dismiss() }
+                Button { isKids.toggle() } label: {
+                    Label(tr("Kids profiel"), systemImage: isKids ? "checkmark.circle.fill" : "circle")
+                }
+            }
+            .padding(.top, 20)
+        }
+    }
+
+    private func create() {
+        guard !trimmed.isEmpty else { return }
+        let before = Set(hubStore.profiles.map { $0.id })
+        hubStore.addProfile(name: trimmed, colorHex: colorHex, isKids: isKids)
+        if let created = hubStore.profiles.first(where: { !before.contains($0.id) }) {
+            ProfileAvatarStore.setEmoji(emoji, for: created.id)
+        }
+        dismiss()
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    Circle()
-                        .fill(Color(hex: selectedColorHex))
-                        .frame(width: 96, height: 96)
-                        .overlay(Text(selectedEmoji).font(.system(size: 48)))
-                        .padding(.top, 8)
-
-                    TextField(tr("Naam"), text: $name)
-                        .padding(12)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .foregroundStyle(.white)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(tr("Kies een icoontje"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
-                            ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
-                                MHEmojiOptionButton(
-                                    emoji: emoji,
-                                    isSelected: selectedEmoji == emoji,
-                                    accent: theme.accent
-                                ) {
-                                    selectedEmoji = emoji
-                                }
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(tr("Achtergrondkleur"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                        HStack(spacing: 12) {
-                            ForEach(colorOptions, id: \.self) { hex in
-                                Button {
-                                    selectedColorHex = hex
-                                } label: {
-                                    Circle()
-                                        .fill(Color(hex: hex))
-                                        .frame(width: 36, height: 36)
-                                        .overlay(
-                                            Circle().stroke(Color.white, lineWidth: selectedColorHex == hex ? 2.5 : 0)
-                                        )
-                                }
-                                .buttonStyle(MHFlatButtonStyle())
-                                .mhDisableNativeFocusEffect()
-                            }
-                        }
-                    }
-
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            isKids.toggle()
-                        }
-                    } label: {
-                        HStack {
-                            Text(tr("Kids profiel"))
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            ZStack(alignment: isKids ? .trailing : .leading) {
-                                Capsule()
-                                    .fill(isKids ? theme.accent : Color.white.opacity(0.2))
-                                    .frame(width: 56, height: 32)
-                                Circle()
-                                    .fill(isKids ? Color.black : Color.white)
-                                    .frame(width: 24, height: 24)
-                                    .padding(4)
-                            }
-                        }
-                        .padding(14)
-                        .background(Color.white.opacity(isKidsFocused ? 0.14 : 0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(isKidsFocused ? Color.white : Color.clear, lineWidth: 2)
-                        )
-                    }
-                    .buttonStyle(MHFlatButtonStyle())
-                    .mhDisableNativeFocusEffect()
-                    .focused($isKidsFocused)
-                }
-                .padding()
+        ScrollView {
+            #if os(tvOS)
+            HStack(alignment: .top, spacing: 90) {
+                card.frame(width: 420).padding(.top, 60)
+                form.frame(maxWidth: 1050)
             }
-            .background(Color(hex: "#0B1017").ignoresSafeArea())
-            .navigationTitle(tr("Nieuw profiel"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("Annuleer")) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(tr("Opslaan")) {
-                        let trimmed = name.trimmingCharacters(in: .whitespaces)
-                        guard !trimmed.isEmpty else { return }
-                        let beforeIDs = Set(hubStore.profiles.map { $0.id })
-                        hubStore.addProfile(name: trimmed, colorHex: selectedColorHex, isKids: isKids)
-                        if let created = hubStore.profiles.first(where: { !beforeIDs.contains($0.id) }) {
-                            ProfileAvatarStore.setEmoji(selectedEmoji, for: created.id)
-                        }
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
+            .padding(50)
+            #else
+            VStack(spacing: 28) { card; form }.padding()
+            #endif
         }
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: [Color(hex: colorHex).opacity(0.35), Color(hex: "#0B1017")],
+                                   startPoint: .topLeading, endPoint: .center)
+            .background(Color(hex: "#0B1017")).ignoresSafeArea())
     }
 }
 

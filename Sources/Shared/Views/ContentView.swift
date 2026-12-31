@@ -323,6 +323,9 @@ struct DiscoverView: View {
                         #endif
 
                         if !hubStore.continueWatching.isEmpty {
+                            if let last = hubStore.continueWatching.first {
+                                MHResumeCard(item: last, cinemeta: cinemeta)
+                            }
                             PosterRow(
                                 title: "CONTINUE WATCHING",
                                 subtitle: "Pick up where you left off",
@@ -971,5 +974,47 @@ struct MHBundleImage: View {
                 .tracking(2)
                 .foregroundStyle(.white)
         }
+    }
+}
+
+/// Grote kaart voor wat je het laatst keek.
+private struct MHResumeCard: View {
+    let item: MediaItem
+    let cinemeta: CinemetaService
+
+    var body: some View {
+        NavigationLink {
+            MediaDetailView(item: item, cinemeta: cinemeta)
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                AsyncImage(url: URL(string: item.background ?? item.poster ?? "")) { $0.resizable().scaledToFill() }
+                    placeholder: { Color.white.opacity(0.1) }
+                    .frame(width: width, height: width * 0.4)
+                    .clipped()
+                LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr("Continue watching").uppercased()).font(.caption2.weight(.heavy)).opacity(0.7)
+                    Label(item.name, systemImage: "play.fill").font(.title3.bold()).lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .padding(30)
+            }
+            .frame(width: width, height: width * 0.4)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+        }
+        #if os(tvOS)
+        .buttonStyle(.card)
+        .padding(.horizontal, 80)
+        #else
+        .buttonStyle(.plain)
+        #endif
+    }
+
+    private var width: CGFloat {
+        #if os(tvOS)
+        900
+        #else
+        340
+        #endif
     }
 }
