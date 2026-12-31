@@ -16,23 +16,35 @@ struct HomeRowConfig: Identifiable, Codable, Equatable {
 @MainActor
 class MediaHubStore: ObservableObject {
     @Published var myList: [MediaItem] = [] {
-        didSet { saveMyList() }
+        didSet { if !isLoading { saveMyList() } }
     }
     @Published var continueWatching: [MediaItem] = [] {
-        didSet { saveContinueWatching() }
+        didSet { if !isLoading { saveContinueWatching() } }
     }
     /// Bewaart bekeken afleveringen als sleutels: "imdbId:season:episode"
     @Published var watchedEpisodes: Set<String> = [] {
-        didSet { saveWatchedEpisodes() }
+        didSet { if !isLoading { saveWatchedEpisodes() } }
     }
     @Published var profiles: [UserProfile] = [] {
         didSet { saveProfiles() }
     }
     @Published var activeProfileId: String = "default" {
-        didSet { UserDefaults.standard.set(activeProfileId, forKey: "activeProfileId") }
+        didSet {
+            UserDefaults.standard.set(activeProfileId, forKey: "activeProfileId")
+            if !isLoading { loadProfileData() }
+        }
     }
     @Published var homeRows: [HomeRowConfig] = HomeRowConfig.defaultRows {
         didSet { saveHomeRows() }
+    }
+
+    /// Voorkomt dat laden meteen weer opslaat.
+    private var isLoading = false
+    private static let profileKeys = ["mh_myList", "mh_continueWatching", "mh_watchedEpisodes"]
+
+    /// Elk profiel krijgt eigen sleutels; zonder profielen blijven de oude gelden.
+    private var suffix: String {
+        profiles.contains { $0.id == activeProfileId } ? "_" + activeProfileId : ""
     }
 
     var activeProfile: UserProfile {
@@ -108,8 +120,13 @@ class MediaHubStore: ObservableObject {
 
     func deleteProfile(_ profile: UserProfile) {
         profiles.removeAll { $0.id == profile.id }
+        for key in Self.profileKeys + ["mh_progress", "mh_lastEpisode"] {
+            UserDefaults.standard.removeObject(forKey: key + "_" + profile.id)
+        }
         if activeProfileId == profile.id, let first = profiles.first {
             activeProfileId = first.id
+        } else if profiles.isEmpty {
+            loadProfileData()
         }
     }
 
@@ -118,17 +135,7 @@ class MediaHubStore: ObservableObject {
     }
 
     private func loadAll() {
-        if let data = UserDefaults.standard.data(forKey: "mh_myList"),
-           let decoded = try? JSONDecoder().decode([MediaItem].self, from: data) {
-            myList = decoded
-        }
-        if let data = UserDefaults.standard.data(forKey: "mh_continueWatching"),
-           let decoded = try? JSONDecoder().decode([MediaItem].self, from: data) {
-            continueWatching = decoded
-        }
-        if let savedWatched = UserDefaults.standard.stringArray(forKey: "mh_watchedEpisodes") {
-            watchedEpisodes = Set(savedWatched)
-        }
+        isLoading = true
         if let data = UserDefaults.standard.data(forKey: "mh_profiles"),
            let decoded = try? JSONDecoder().decode([UserProfile].self, from: data),
            !decoded.isEmpty {
@@ -142,22 +149,50 @@ class MediaHubStore: ObservableObject {
            !decoded.isEmpty {
             homeRows = decoded
         }
+        isLoading = false
+        loadProfileData()
+    }
+
+    private func loadProfileData() {
+        adoptOldData()
+        isLoading = true
+        defer { isLoading = false }
+        myList = loadItems("mh_myList")
+        continueWatching = loadItems("mh_continueWatching")
+        watchedEpisodes = Set(UserDefaults.standard.stringArray(forKey: "mh_watchedEpisodes" + suffix) ?? [])
+    }
+
+    private func loadItems(_ key: String) -> [MediaItem] {
+        guard let data = UserDefaults.standard.data(forKey: key + suffix) else { return [] }
+        return (try? JSONDecoder().decode([MediaItem].self, from: data)) ?? []
+    }
+
+    /// Geeft de bestaande, gedeelde gegevens eenmalig aan het eerste niet-kinderprofiel dat actief is.
+    private func adoptOldData() {
+        guard !suffix.isEmpty, !activeProfile.isKids else { return }
+        let defaults = UserDefaults.standard
+        for key in Self.profileKeys {
+            if let old = defaults.object(forKey: key), defaults.object(forKey: key + suffix) == nil {
+                defaults.set(old, forKey: key + suffix)
+                defaults.removeObject(forKey: key)
+            }
+        }
     }
 
     private func saveMyList() {
         if let data = try? JSONEncoder().encode(myList) {
-            UserDefaults.standard.set(data, forKey: "mh_myList")
+            UserDefaults.standard.set(data, forKey: "mh_myList" + suffix)
         }
     }
 
     private func saveContinueWatching() {
         if let data = try? JSONEncoder().encode(continueWatching) {
-            UserDefaults.standard.set(data, forKey: "mh_continueWatching")
+            UserDefaults.standard.set(data, forKey: "mh_continueWatching" + suffix)
         }
     }
 
     private func saveWatchedEpisodes() {
-        UserDefaults.standard.set(Array(watchedEpisodes), forKey: "mh_watchedEpisodes")
+        UserDefaults.standard.set(Array(watchedEpisodes), forKey: "mh_watchedEpisodes" + suffix)
     }
 
     private func saveProfiles() {
@@ -170,6 +205,41 @@ class MediaHubStore: ObservableObject {
         if let data = try? JSONEncoder().encode(homeRows) {
             UserDefaults.standard.set(data, forKey: "mh_homeRows")
         }
+    }
+}
+
+/// Onthoudt per profiel tot waar je keek in de interne speler.
+enum PlaybackProgress {
+    private static func store(_ name: String) -> String {
+        name + "_" + (UserDefaults.standard.string(forKey: "activeProfileId") ?? "default")
+    }
+
+    static func position(for key: String) -> Double? {
+        UserDefaults.standard.dictionary(forKey: store("mh_progress"))?[key] as? Double
+    }
+
+    static func save(_ seconds: Double, duration: Double, for key: String) {
+        // De eerste 30 seconden tellen niet; na 95% is de titel uitgekeken.
+        guard !key.isEmpty, seconds.isFinite, seconds > 30 else { return }
+        var all = UserDefaults.standard.dictionary(forKey: store("mh_progress")) ?? [:]
+        if duration > 0 && seconds > duration * 0.95 {
+            all.removeValue(forKey: key)
+        } else {
+            all[key] = seconds
+        }
+        UserDefaults.standard.set(all, forKey: store("mh_progress"))
+    }
+
+    static func lastEpisode(of seriesId: String) -> (season: Int, episode: Int)? {
+        let all = UserDefaults.standard.dictionary(forKey: store("mh_lastEpisode"))
+        guard let pair = all?[seriesId] as? [Int], pair.count == 2 else { return nil }
+        return (pair[0], pair[1])
+    }
+
+    static func setLastEpisode(of seriesId: String, season: Int, episode: Int) {
+        var all = UserDefaults.standard.dictionary(forKey: store("mh_lastEpisode")) ?? [:]
+        all[seriesId] = [season, episode]
+        UserDefaults.standard.set(all, forKey: store("mh_lastEpisode"))
     }
 }
 

@@ -60,6 +60,7 @@ class CinemetaService: ObservableObject {
     @Published var movies: [MediaItem] = []
     @Published var series: [MediaItem] = []
     @Published var isLoading = false
+    @Published var loadFailed = false
 
     func loadCatalogs() async {
         isLoading = true
@@ -68,13 +69,17 @@ class CinemetaService: ObservableObject {
         async let fetchedMovies = fetchCatalog(type: "movie")
         async let fetchedSeries = fetchCatalog(type: "series")
 
-        self.movies = await fetchedMovies
-        self.series = await fetchedSeries
+        let newMovies = await fetchedMovies
+        let newSeries = await fetchedSeries
+        // Bij een fout blijft staan wat er al was
+        if let newMovies { movies = newMovies }
+        if let newSeries { series = newSeries }
+        loadFailed = newMovies == nil || newSeries == nil
     }
 
-    private func fetchCatalog(type: String) async -> [MediaItem] {
+    private func fetchCatalog(type: String) async -> [MediaItem]? {
         guard let url = URL(string: "https://v3-cinemeta.strem.io/catalog/\(type)/top.json") else {
-            return []
+            return nil
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
@@ -82,7 +87,7 @@ class CinemetaService: ObservableObject {
             return Array(decoded.metas.prefix(20))
         } catch {
             print("Cinemeta error (\(type)): \(error)")
-            return []
+            return nil
         }
     }
 

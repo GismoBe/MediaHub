@@ -56,6 +56,18 @@ enum HomeFeedService {
         )
     }
 
+    /// Haalt alle titels tegelijk op en bewaart de volgorde.
+    private static func mediaItems(_ movies: [Movie], type: String) async -> [MediaItem] {
+        await withTaskGroup(of: (Int, MediaItem).self) { group in
+            for (index, movie) in movies.enumerated() {
+                group.addTask { (index, await mediaItem(movie, type: type)) }
+            }
+            var found: [(Int, MediaItem)] = []
+            for await result in group { found.append(result) }
+            return found.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+
     /// Films die binnenkort in de bioscoop komen, op datum, met een label per id.
     static func comingSoon() async -> (items: [MediaItem], badges: [String: String]) {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
@@ -68,11 +80,9 @@ enum HomeFeedService {
         let soon = (page?.results ?? []).prefix(15)
             .sorted { ($0.release_date ?? "") < ($1.release_date ?? "") }
 
-        var items: [MediaItem] = []
+        let items = await mediaItems(soon, type: "movie")
         var badges: [String: String] = [:]
-        for movie in soon {
-            let item = await mediaItem(movie, type: "movie")
-            items.append(item)
+        for (movie, item) in zip(soon, items) {
             if let raw = movie.release_date, let date = dayFormat.date(from: raw) {
                 let when = Calendar.current.isDateInTomorrow(date)
                     ? "tomorrow"
@@ -94,10 +104,6 @@ enum HomeFeedService {
         }
         guard let tmdbId else { return [] }
         let page: Page? = await get("\(isSeries ? "tv" : "movie")/\(tmdbId)/recommendations")
-        var items: [MediaItem] = []
-        for movie in (page?.results ?? []).prefix(15) {
-            items.append(await mediaItem(movie, type: watched.type))
-        }
-        return items
+        return await mediaItems(Array((page?.results ?? []).prefix(15)), type: watched.type)
     }
 }

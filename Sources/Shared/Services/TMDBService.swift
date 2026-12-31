@@ -32,8 +32,9 @@ enum TMDBService {
         return best?["key"] as? String ?? ""
     }
 
-    static func fetchCast(imdbId: String, type: String) async -> [TMDBCastMember] {
-        guard !apiKey.isEmpty else { return [] }
+    /// nil betekent dat laden mislukte; een lege lijst dat er geen cast bekend is.
+    static func fetchCast(imdbId: String, type: String) async -> [TMDBCastMember]? {
+        guard !apiKey.isEmpty, imdbId.hasPrefix("tt") else { return [] }
 
         // 1. Vind TMDB-ID via IMDb-ID
         guard let findURL = URL(string: "https://api.themoviedb.org/3/find/\(imdbId)?api_key=\(apiKey)&external_source=imdb_id") else {
@@ -41,7 +42,8 @@ enum TMDBService {
         }
 
         do {
-            let (findData, _) = try await URLSession.shared.data(from: findURL)
+            let (findData, findResponse) = try await URLSession.shared.data(from: findURL)
+            guard (findResponse as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             let findDecoded = try JSONDecoder().decode(TMDBFindResponse.self, from: findData)
 
             let tmdbId: Int?
@@ -60,7 +62,8 @@ enum TMDBService {
             }
 
             // 2. Haal cast + foto's + rolnaam op
-            let (creditsData, _) = try await URLSession.shared.data(from: creditsURL)
+            let (creditsData, creditsResponse) = try await URLSession.shared.data(from: creditsURL)
+            guard (creditsResponse as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             let creditsDecoded = try JSONDecoder().decode(TMDBCreditsResponse.self, from: creditsData)
 
             return (creditsDecoded.cast ?? []).prefix(15).map { member in
@@ -79,7 +82,7 @@ enum TMDBService {
             }
         } catch {
             print("TMDB error: \(error.localizedDescription)")
-            return []
+            return nil
         }
     }
 
