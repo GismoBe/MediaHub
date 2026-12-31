@@ -31,7 +31,7 @@ struct ContentView: View {
                 .onAppear {
                     if autoSelectDefault,
                        !defaultProfileId.isEmpty,
-                       hubStore.profiles.contains(where: { $0.id == defaultProfileId }) {
+                       hubStore.profiles.contains(where: { $0.id == defaultProfileId && ($0.pin ?? "").isEmpty }) {
                         hubStore.activeProfileId = defaultProfileId
                     }
                 }

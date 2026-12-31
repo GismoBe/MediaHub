@@ -6,7 +6,6 @@ struct SettingsView: View {
     @AppStorage("defaultVideoPlayer") private var defaultPlayerRaw: String = VideoPlayerType.aetherEngine.rawValue
     @AppStorage("preferredQuality") private var preferredQuality: String = "Best available"
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
-    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
 
     @AppStorage("hideAnime") private var hideAnime: Bool = false
     @AppStorage("hideIndianCinema") private var hideIndianCinema: Bool = false
@@ -116,7 +115,7 @@ struct SettingsView: View {
                             MHSettingsCardLink(
                                 icon: "lock.shield",
                                 title: "Profile protection",
-                                value: profilePinEnabled ? tr("Aan") : "Uit",
+                                value: hubStore.profiles.contains { !($0.pin ?? "").isEmpty } ? tr("Aan") : "Uit",
                                 theme: theme
                             ) { ProfileProtectionView() }
 
@@ -432,6 +431,7 @@ struct ExternalPlayerView: View {
 }
 
 struct PreferencesView: View {
+    @AppStorage("spoilerShield") private var spoilerShield = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("preferredQuality") private var preferredQuality: String = "Best available"
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -567,6 +567,8 @@ struct PreferencesView: View {
 
                     VStack(spacing: 10) {
                         MHToggleRow(title: "Rotate the Home banner", isOn: $rotateHomeBanner, accent: theme.accent)
+
+                        MHToggleRow(title: "Spoiler shield", isOn: $spoilerShield, accent: theme.accent)
 
                         MHToggleRow(
                             title: "Trailer button",
@@ -1069,91 +1071,48 @@ struct DownloadsView: View {
 }
 
 struct ProfileProtectionView: View {
-    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
-    @AppStorage("profilePinCode") private var profilePinCode: String = ""
-    @State private var pinInput: String = ""
-    private let bgColor = Color(hex: "#0B1017")
-    private var theme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+    @EnvironmentObject var hubStore: MediaHubStore
+    @State private var pinRequest: PinRequest?
+    @State private var editing: String?
+    @State private var newPIN = ""
 
     var body: some View {
         ZStack {
             MHBackground()
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    #if os(tvOS)
-                    Text(tr("Profile protection"))
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.white)
-                    #endif
-
                     MHSectionHeader(title: "Pincode-beveiliging")
-
-                    MHToggleRow(
-                        title: tr("Bescherm profielen met pincode"),
-                        isOn: $profilePinEnabled,
-                        accent: theme.accent
-                    )
-
-                    if profilePinEnabled {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(tr("Stel een 4-cijferige pincode in"))
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-
-                            SecureField("Bijv. 1234", text: $pinInput)
-                                .keyboardType(.numberPad)
-                                .padding(10)
-                                .background(Color.white.opacity(0.06))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .foregroundStyle(.white)
-
-                            Button {
-                                let cleaned = String(pinInput.filter { $0.isNumber }.prefix(4))
-                                if cleaned.count == 4 {
-                                    profilePinCode = cleaned
-                                    pinInput = ""
-                                }
-                            } label: {
-                                Text(profilePinCode.isEmpty ? tr("Pincode opslaan") : "Pincode wijzigen")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.black)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(theme.accent)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    ForEach(hubStore.profiles) { profile in
+                        HStack(spacing: 20) {
+                            Text(profile.name).foregroundStyle(.white)
+                            Spacer()
+                            Button(tr((profile.pin ?? "").isEmpty ? "Set PIN" : "Change PIN")) {
+                                withPIN(profile, $pinRequest) { newPIN = ""; editing = profile.id }
                             }
-                            .buttonStyle(MHFlatButtonStyle())
-                            .mhDisableNativeFocusEffect()
-
-                            if !profilePinCode.isEmpty {
-                                Text(tr("Status: pincode ingesteld"))
-                                    .font(.caption)
-                                    .foregroundStyle(theme.accent)
+                            if !(profile.pin ?? "").isEmpty {
+                                Button(tr("Remove PIN")) {
+                                    withPIN(profile, $pinRequest) { hubStore.setPIN(nil, for: profile.id) }
+                                }
                             }
                         }
-                        .padding(16)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
                 }
-                .padding(tvOSPadding)
+                .padding(40)
                 .frame(maxWidth: 1500)
                 .frame(maxWidth: .infinity)
             }
         }
-        #if !os(tvOS)
-        .navigationTitle(tr("Profile protection"))
-        #endif
-    }
-
-    private var tvOSPadding: CGFloat {
-        #if os(tvOS)
-        40
-        #else
-        16
-        #endif
+        .pinGate($pinRequest)
+        .alert(tr("Stel een 4-cijferige pincode in"), isPresented: Binding(
+            get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            SecureField("1234", text: $newPIN).keyboardType(.numberPad)
+            Button(tr("Annuleer"), role: .cancel) {}
+            Button(tr("Pincode opslaan")) {
+                if let id = editing, newPIN.count == 4, newPIN.allSatisfy(\.isNumber) {
+                    hubStore.setPIN(newPIN, for: id)
+                }
+            }
+        }
     }
 }
 
@@ -1253,8 +1212,6 @@ struct LinkDevicesView: View {
 struct SwitchProfileView: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-    @AppStorage("profilePinEnabled") private var profilePinEnabled: Bool = false
-    @AppStorage("profilePinCode") private var profilePinCode: String = ""
 
     @State private var showAddProfile = false
     @State private var newName = ""
@@ -1262,10 +1219,7 @@ struct SwitchProfileView: View {
     @State private var newIsKids = false
     @State private var selectedColorHex = "#2DD4BF"
 
-    @State private var pendingProfileId: String?
-    @State private var showPinPrompt = false
-    @State private var pinAttempt = ""
-    @State private var pinError = false
+    @State private var pinRequest: PinRequest?
 
     private let bgColor = Color(hex: "#0B1017")
     private let colorOptions = ["#2DD4BF", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#34D399"]
@@ -1288,13 +1242,8 @@ struct SwitchProfileView: View {
                     ForEach(hubStore.profiles) { profile in
                         HStack(spacing: 14) {
                             Button {
-                                if profilePinEnabled && !profilePinCode.isEmpty && hubStore.activeProfileId != profile.id {
-                                    pendingProfileId = profile.id
-                                    pinAttempt = ""
-                                    pinError = false
-                                    showPinPrompt = true
-                                } else {
-                                    hubStore.activeProfileId = profile.id
+                                if hubStore.activeProfileId != profile.id {
+                                    withPIN(profile, $pinRequest) { hubStore.activeProfileId = profile.id }
                                 }
                             } label: {
                                 HStack(spacing: 14) {
@@ -1325,7 +1274,7 @@ struct SwitchProfileView: View {
 
                             if hubStore.profiles.count > 1 {
                                 Button(role: .destructive) {
-                                    hubStore.deleteProfile(profile)
+                                    withPIN(profile, $pinRequest) { hubStore.deleteProfile(profile) }
                                 } label: {
                                     Image(systemName: "trash")
                                         .font(.subheadline)
@@ -1452,22 +1401,7 @@ struct SwitchProfileView: View {
         #if !os(tvOS)
         .navigationTitle(tr("Switch profile"))
         #endif
-        .alert("Voer pincode in", isPresented: $showPinPrompt) {
-            SecureField("4 cijfers", text: $pinAttempt)
-            Button(tr("Annuleer"), role: .cancel) {
-                pendingProfileId = nil
-            }
-            Button(tr("Bevestig")) {
-                if pinAttempt == profilePinCode, let id = pendingProfileId {
-                    hubStore.activeProfileId = id
-                    pendingProfileId = nil
-                } else {
-                    pinError = true
-                }
-            }
-        } message: {
-            Text(pinError ? "Verkeerde pincode. Probeer opnieuw." : tr("Dit profiel is beveiligd met een pincode."))
-        }
+        .pinGate($pinRequest)
     }
 
     private var tvOSPadding: CGFloat {
@@ -1511,7 +1445,7 @@ struct ConnectedAccountsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(tokens.traktToken.isEmpty ? .secondary : theme.accent)
                         }
-                        Text(tr("Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt."))
+                        Text(tr("Watched films and episodes are sent to Trakt."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -1543,7 +1477,7 @@ struct ConnectedAccountsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(tokens.simklToken.isEmpty ? .secondary : theme.accent)
                         }
-                        Text(tr("Houd films, series en anime bij via Simkl."))
+                        Text(tr("Watched films and episodes are sent to Simkl."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -1573,14 +1507,8 @@ struct ConnectedAccountsView: View {
         #if !os(tvOS)
         .navigationTitle(tr("Connected accounts"))
         #endif
-        .alert("Trakt API Token", isPresented: $showTraktSheet) {
-            SecureField("Plak Trakt token", text: $tokens.traktToken)
-            Button(tr("Klaar")) {}
-        }
-        .alert("Simkl API Token", isPresented: $showSimklSheet) {
-            SecureField("Plak Simkl token", text: $tokens.simklToken)
-            Button(tr("Klaar")) {}
-        }
+        .fullScreenCover(isPresented: $showTraktSheet) { TrackerLoginView(tracker: .trakt) }
+        .fullScreenCover(isPresented: $showSimklSheet) { TrackerLoginView(tracker: .simkl) }
     }
 
     private var tvOSPadding: CGFloat {

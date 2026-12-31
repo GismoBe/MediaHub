@@ -14,6 +14,7 @@ struct MediaDetailView: View {
     @State private var activeQuality = ""
     @State private var activeInfo = ""
     @State private var activeProgressKey = ""
+    @State private var upNext: (season: Int, episode: Int, streams: [FetchedStream])?
     @State private var episodeChosen = false
     @State private var qualityFilter = ""
 
@@ -231,8 +232,12 @@ struct MediaDetailView: View {
                                                 season: selectedSeason,
                                                 episode: selectedEpisode
                                             )
+                                            if hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode) {
+                                                TrackerSync.markWatched("\(current.id):\(selectedSeason):\(selectedEpisode)")
+                                            }
                                         } else {
                                             hubStore.markAsWatched(current)
+                                            TrackerSync.markWatched(current.id)
                                         }
                                     }
                                 }
@@ -518,8 +523,10 @@ struct MediaDetailView: View {
                     subtitles: subtitles,
                     quality: activeQuality,
                     info: activeInfo,
-                    progressKey: activeProgressKey
+                    progressKey: activeProgressKey,
+                    onNext: upNext == nil ? nil : { Task { await playNext() } }
                 )
+                .id(activeProgressKey)
             }
         }
         .alert(tr("Externe speler niet geopend"), isPresented: $showInfoAlert) {
@@ -581,6 +588,33 @@ struct MediaDetailView: View {
         return letters.joined()
     }
 
+    /// Zoekt de volgende aflevering, alleen op je eigen mediaservers.
+    private func prepareNext() async {
+        upNext = nil
+        guard current.type == "series" else { return }
+        let ordered = allRegularEpisodes.sorted {
+            ($0.season ?? 0, $0.episode ?? 0) < ($1.season ?? 0, $1.episode ?? 0)
+        }
+        guard let next = ordered.first(where: {
+                  ($0.season ?? 0, $0.episode ?? 0) > (selectedSeason, selectedEpisode)
+              }),
+              let season = next.season, let episode = next.episode else { return }
+        let streams = await MediaServerService.fetchOwnServerStreams(
+            title: current.name, season: season, episode: episode, store: sourcesStore)
+        if !streams.isEmpty { upNext = (season, episode, streams) }
+    }
+
+    private func playNext() async {
+        guard let next = upNext, let stream = next.streams.first else { return }
+        upNext = nil
+        selectedSeason = next.season
+        selectedEpisode = next.episode
+        episodeChosen = true
+        fetchedStreams = next.streams
+        await loadSubtitleList()
+        playStream(urlString: stream.url, title: "\(current.name) · S\(next.season)E\(next.episode)")
+    }
+
     private func playStream(urlString: String, title: String) {
         hubStore.markAsWatched(current)
         activeProgressKey = current.id
@@ -600,6 +634,7 @@ struct MediaDetailView: View {
         let upper = (chosen?.filename ?? "").uppercased()
         let tags = ["HEVC", "H265", "H264", "AV1", "HDR", "REMUX", "ATMOS", "DTS", "DDP", "AAC"].filter { upper.contains($0) }
         activeInfo = ([chosen?.fileSize ?? "", activeQuality] + tags).filter { !$0.isEmpty }.joined(separator: " · ")
+        Task { await prepareNext() }
         PlayerRouter.play(
             urlString: finalURLString,
             title: title,
@@ -810,6 +845,8 @@ struct EpisodeCardView: View {
     var isSelected: Bool = false
     var isWatched: Bool = false
     @Environment(\.isFocused) private var isFocused
+    @AppStorage("spoilerShield") private var spoilerShield = false
+    private var hidden: Bool { spoilerShield && !isWatched }
 
     private var cardWidth: CGFloat {
         #if os(tvOS)
@@ -843,6 +880,7 @@ struct EpisodeCardView: View {
                         .padding()
                 }
             }
+            .blur(radius: hidden ? 30 : 0)
             .frame(width: cardWidth, height: imageHeight)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(alignment: .topTrailing) {
@@ -869,7 +907,7 @@ struct EpisodeCardView: View {
                 .font(.caption.weight(.bold))
                 .lineLimit(1)
 
-            if let overview = episode.overview, !overview.isEmpty {
+            if !hidden, let overview = episode.overview, !overview.isEmpty {
                 Text(overview)
                     .font(.caption2)
                     .opacity(0.8)

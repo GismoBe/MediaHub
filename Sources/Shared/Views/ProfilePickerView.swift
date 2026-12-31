@@ -32,6 +32,7 @@ struct ProfilePickerView: View {
     let onProfileSelected: () -> Void
 
     @State private var isEditing = false
+    @State private var pinRequest: PinRequest?
     @State private var showAddSheet = false
     @State private var editingProfileID: String?
     @FocusState private var focusedProfileID: String?
@@ -178,6 +179,7 @@ struct ProfilePickerView: View {
                 }
             }
         }
+        .pinGate($pinRequest)
         .fullScreenCover(isPresented: $showAddSheet) {
             AddProfileSheet(theme: theme)
                 .environmentObject(hubStore)
@@ -196,27 +198,31 @@ struct ProfilePickerView: View {
         }
     }
 
+    private func select(_ profile: UserProfile) {
+        if isEditing {
+            editingProfileID = profile.id
+        } else if showWelcomeScreen {
+            welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
+            welcomeColorHex = profile.avatarColorHex
+            withAnimation(.easeOut(duration: 0.25)) {
+                welcomeName = profile.name
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                hubStore.activeProfileId = profile.id
+                onProfileSelected()
+            }
+        } else {
+            hubStore.activeProfileId = profile.id
+            onProfileSelected()
+        }
+    }
+
     @ViewBuilder
     private var profileButtons: some View {
         ForEach(hubStore.profiles) { profile in
             let isFocused = (focusedProfileID == profile.id)
             Button {
-                if isEditing {
-                    editingProfileID = profile.id
-                } else if showWelcomeScreen {
-                    welcomeEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
-                    welcomeColorHex = profile.avatarColorHex
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        welcomeName = profile.name
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                        hubStore.activeProfileId = profile.id
-                        onProfileSelected()
-                    }
-                } else {
-                    hubStore.activeProfileId = profile.id
-                    onProfileSelected()
-                }
+                withPIN(profile, $pinRequest) { select(profile) }
             } label: {
                 VStack(spacing: 14) {
                     ZStack(alignment: .topTrailing) {
@@ -606,4 +612,38 @@ private struct EditProfileEmojiSheet: View {
             }
         }
     }
+}
+
+/// Een actie die pas mag na de pincode van het profiel.
+struct PinRequest {
+    let profile: UserProfile
+    let action: () -> Void
+}
+
+struct MHPinGate: ViewModifier {
+    @Binding var request: PinRequest?
+    @State private var entry = ""
+
+    func body(content: Content) -> some View {
+        content.alert(tr("Enter PIN"), isPresented: Binding(
+            get: { request != nil }, set: { if !$0 { request = nil } })) {
+            SecureField("PIN", text: $entry).keyboardType(.numberPad)
+            Button(tr("Annuleer"), role: .cancel) { entry = "" }
+            Button(tr("Bevestig")) {
+                if entry == request?.profile.pin { request?.action() }
+                entry = ""
+            }
+        } message: {
+            Text(request?.profile.name ?? "")
+        }
+    }
+}
+
+extension View {
+    func pinGate(_ request: Binding<PinRequest?>) -> some View { modifier(MHPinGate(request: request)) }
+}
+
+/// Voert de actie meteen uit, of vraagt eerst de pincode.
+func withPIN(_ profile: UserProfile, _ request: Binding<PinRequest?>, action: @escaping () -> Void) {
+    if (profile.pin ?? "").isEmpty { action() } else { request.wrappedValue = PinRequest(profile: profile, action: action) }
 }
