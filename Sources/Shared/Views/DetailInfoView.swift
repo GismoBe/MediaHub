@@ -81,25 +81,22 @@ struct DetailInfoView: View {
          (item.genres ?? []).prefix(3).joined(separator: ", ")].filter { !$0.isEmpty }
     }
 
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if !info.tagline.isEmpty {
                 Text(info.tagline).font(.callout.weight(.semibold))
             }
             HStack(spacing: 14) {
-                let imdb = info.imdb.isEmpty ? (item.imdbRating ?? "") : info.imdb
-                if !imdb.isEmpty {
-                    Text("IMDb")
-                        .font(.caption2.weight(.black))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.yellow, in: RoundedRectangle(cornerRadius: 5))
-                    Text(imdb)
-                }
-                if !info.tmdbScore.isEmpty {
-                    Label(info.tmdbScore, systemImage: "star.fill")
-                }
                 Text(meta.joined(separator: "  ·  ")).lineLimit(1)
                 if !info.certification.isEmpty {
                     Text(info.certification)
@@ -109,16 +106,22 @@ struct DetailInfoView: View {
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.8), lineWidth: 2))
                 }
             }
-            .font(.caption.weight(.bold))
+            .font(.caption.weight(.semibold))
+
+            // Scores als gelijke labels op een eigen regel
+            HStack(spacing: 10) {
+                let imdb = info.imdb.isEmpty ? (item.imdbRating ?? "") : info.imdb
+                if !imdb.isEmpty { badge("IMDb " + imdb) }
+                if !info.tmdbScore.isEmpty { badge("TMDB " + info.tmdbScore) }
+                ForEach(info.scores, id: \.self) { badge($0) }
+            }
 
             if let description = item.description, !description.isEmpty {
                 Text(description)
-                    .font(.caption)
-                    .lineLimit(5)
-                    .frame(maxWidth: 1000, alignment: .leading)
-            }
-            if !info.scores.isEmpty {
-                Text(info.scores.joined(separator: "  ·  ")).font(.caption2.weight(.bold)).lineLimit(1)
+                    .font(.callout)
+                    .lineLimit(3)
+                    .frame(maxWidth: 1100, alignment: .leading)
+                    .padding(.top, 4)
             }
             let credits = [info.director.isEmpty ? "" : tr("Directed by") + " " + info.director, info.awards]
                 .filter { !$0.isEmpty }

@@ -8,6 +8,7 @@ struct MediaDetailView: View {
     @StateObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
+    @State private var showMore = false
     @State private var activeQuality = ""
     @State private var activeInfo = ""
     @State private var episodeChosen = false
@@ -90,6 +91,37 @@ struct MediaDetailView: View {
         #endif
     }
 
+    private var isCurrentEpisodeWatched: Bool {
+        current.type == "series"
+            && hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
+    }
+
+    private var titleText: some View {
+        Text(current.name.uppercased())
+            .font(.system(size: titleSize, weight: .heavy))
+            .foregroundStyle(.white)
+            .lineLimit(2)
+            .frame(maxWidth: 1100, alignment: .leading)
+    }
+
+    // Titellogo via de IMDb-id; zonder logo blijft de gewone titel staan
+    @ViewBuilder
+    private var titleView: some View {
+        if current.id.hasPrefix("tt"),
+           let url = URL(string: "https://images.metahub.space/logo/medium/\(current.id)/img") {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit()
+                        .frame(maxWidth: titleSize * 10, maxHeight: titleSize * 2.5, alignment: .leading)
+                } else {
+                    titleText
+                }
+            }
+        } else {
+            titleText
+        }
+    }
+
     var body: some View {
         detailContent
             .alert(tr("Trailer kan niet openen"), isPresented: $showTrailerHelp) {
@@ -116,14 +148,10 @@ struct MediaDetailView: View {
                         .clipped()
                         .overlay(LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.45), .clear],
                                             startPoint: .leading, endPoint: .trailing))
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
 
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(current.name.uppercased())
-                                .font(.system(size: titleSize, weight: .heavy))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .frame(maxWidth: 1100, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 16) {
+                            titleView
 
                             DetailInfoView(item: current)
 
@@ -149,52 +177,34 @@ struct MediaDetailView: View {
                                 .disabled(fetchedStreams.isEmpty)
                                 .buttonStyle(MHFlatButtonStyle())
 
-                                Button {
+                                MHRoundButton(icon: hubStore.isInMyList(current) ? "heart.fill" : "heart") {
                                     hubStore.toggleMyList(current)
-                                } label: {
-                                    MHPillLabel(
-                                        title: hubStore.isInMyList(current) ? "In My List" : "My List",
-                                        icon: hubStore.isInMyList(current) ? "checkmark" : "plus",
-                                        isPrimary: false,
-                                        accent: theme.accent
-                                    )
                                 }
-                                .buttonStyle(MHFlatButtonStyle())
 
-                                Button {
-                                    if current.type == "series" {
-                                        hubStore.toggleEpisodeWatched(
-                                            seriesId: current.id,
-                                            season: selectedSeason,
-                                            episode: selectedEpisode
-                                        )
-                                    } else {
-                                        hubStore.markAsWatched(current)
-                                    }
-                                } label: {
-                                    let isEpWatched = current.type == "series"
-                                        ? hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
-                                        : false
-                                    MHPillLabel(
-                                        title: isEpWatched ? "Watched" : "Mark as watched",
-                                        icon: isEpWatched ? "checkmark.circle.fill" : "checkmark.circle",
-                                        isPrimary: false,
-                                        accent: theme.accent
-                                    )
+                                MHRoundButton(icon: "ellipsis") {
+                                    showMore = true
                                 }
-                                .buttonStyle(MHFlatButtonStyle())
-
-                                if let tURL = trailerURL {
-                                    Button {
-                                        // Apple TV heeft geen browser: open de YouTube-app
-                                        let link = tURL.absoluteString.replacingOccurrences(of: "https://", with: "youtube://")
-                                        openURL(URL(string: link) ?? tURL) { opened in
-                                            if !opened { showTrailerHelp = true }
+                                .confirmationDialog(current.name, isPresented: $showMore) {
+                                    Button(isCurrentEpisodeWatched ? tr("Watched") : tr("Mark as watched")) {
+                                        if current.type == "series" {
+                                            hubStore.toggleEpisodeWatched(
+                                                seriesId: current.id,
+                                                season: selectedSeason,
+                                                episode: selectedEpisode
+                                            )
+                                        } else {
+                                            hubStore.markAsWatched(current)
                                         }
-                                    } label: {
-                                        MHPillLabel(title: "Trailer", icon: "film", isPrimary: false, accent: theme.accent)
                                     }
-                                    .buttonStyle(MHFlatButtonStyle())
+                                    if let tURL = trailerURL {
+                                        Button("Trailer") {
+                                            // Apple TV heeft geen browser: open de YouTube-app
+                                            let link = tURL.absoluteString.replacingOccurrences(of: "https://", with: "youtube://")
+                                            openURL(URL(string: link) ?? tURL) { opened in
+                                                if !opened { showTrailerHelp = true }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             .padding(.top, 6)
@@ -220,22 +230,20 @@ struct MediaDetailView: View {
                                 let total = max(allRegularEpisodes.count, 1)
                                 let progress = Double(watchedTotal) / Double(total)
 
-                                HStack(spacing: 10) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.subheadline)
-                                        .foregroundStyle(watchedTotal > 0 ? Color.green : .secondary)
-                                    Text("Heb \(watchedTotal)/\(allRegularEpisodes.count) afleveringen bekeken")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                    Spacer()
+                                HStack(spacing: 16) {
+                                    Text("\(watchedTotal)/\(allRegularEpisodes.count) bekeken")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.white.opacity(0.8))
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Color.white.opacity(0.18))
+                                        Capsule().fill(theme.accent)
+                                            .frame(width: 420 * min(progress, 1))
+                                    }
+                                    .frame(width: 420, height: 6)
                                     Text("\(Int(progress * 100))%")
                                         .font(.caption2.bold())
                                         .foregroundStyle(theme.accent)
                                 }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                                .background(Color.white.opacity(0.06))
-                                .clipShape(Capsule())
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 36) {
@@ -682,6 +690,34 @@ private struct MHStreamCard: View {
         }
         .buttonStyle(MHFlatButtonStyle())
         .focused($isFocused)
+    }
+}
+
+struct MHRoundButton: View {
+    let icon: String
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.headline)
+                .frame(width: size, height: size)
+                .foregroundStyle(isFocused ? Color.black : Color.white)
+                .background(isFocused ? Color.white : Color.white.opacity(0.18), in: Circle())
+                .scaleEffect(isFocused ? 1.08 : 1.0)
+                .animation(.easeOut(duration: 0.14), value: isFocused)
+        }
+        .buttonStyle(MHFlatButtonStyle())
+        .focused($isFocused)
+    }
+
+    private var size: CGFloat {
+        #if os(tvOS)
+        70
+        #else
+        44
+        #endif
     }
 }
 
