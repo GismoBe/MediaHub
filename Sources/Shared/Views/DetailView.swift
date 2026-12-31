@@ -13,6 +13,7 @@ struct MediaDetailView: View {
     @State private var cleanBackdrop: String?
     @State private var activeQuality = ""
     @State private var activeInfo = ""
+    @State private var activeProgressKey = ""
     @State private var episodeChosen = false
     @State private var qualityFilter = ""
 
@@ -27,6 +28,7 @@ struct MediaDetailView: View {
     @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
     @State private var detailedItem: MediaItem?
     @State private var tmdbCast: [TMDBCastMember] = []
+    @State private var castFailed = false
     @State private var subtitles: [SubtitleTrack] = []
     @State private var selectedSubtitleURL: URL?
     @State private var fetchedStreams: [FetchedStream] = []
@@ -397,6 +399,16 @@ struct MediaDetailView: View {
                             }
                         }
 
+                        if castFailed {
+                            MHRetryView(message: "Couldn't load the cast.") {
+                                Task {
+                                    let cast = await TMDBService.fetchCast(imdbId: item.id, type: item.type)
+                                    tmdbCast = cast ?? []
+                                    castFailed = cast == nil
+                                }
+                            }
+                        }
+
                         if !tmdbCast.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
                                 Text(tr("CAST"))
@@ -484,10 +496,17 @@ struct MediaDetailView: View {
                 if let firstSeason = availableSeasons.first {
                     selectedSeason = firstSeason
                 }
+                // Terug naar de aflevering die je het laatst startte
+                if let last = PlaybackProgress.lastEpisode(of: item.id), availableSeasons.contains(last.season) {
+                    selectedSeason = last.season
+                    selectedEpisode = last.episode
+                }
             }
             async let castLoad = TMDBService.fetchCast(imdbId: item.id, type: item.type)
             async let streamsLoad: Void = item.type == "series" ? () : loadStreams()
-            tmdbCast = await castLoad
+            let cast = await castLoad
+            tmdbCast = cast ?? []
+            castFailed = cast == nil
             _ = await streamsLoad
         }
         .fullScreenCover(isPresented: $showPlayer) {
@@ -498,7 +517,8 @@ struct MediaDetailView: View {
                     subtitleURL: selectedSubtitleURL,
                     subtitles: subtitles,
                     quality: activeQuality,
-                    info: activeInfo
+                    info: activeInfo,
+                    progressKey: activeProgressKey
                 )
             }
         }
@@ -563,7 +583,10 @@ struct MediaDetailView: View {
 
     private func playStream(urlString: String, title: String) {
         hubStore.markAsWatched(current)
+        activeProgressKey = current.id
         if current.type == "series" {
+            activeProgressKey += ":\(selectedSeason):\(selectedEpisode)"
+            PlaybackProgress.setLastEpisode(of: current.id, season: selectedSeason, episode: selectedEpisode)
             hubStore.markEpisodeWatched(
                 seriesId: current.id,
                 season: selectedSeason,

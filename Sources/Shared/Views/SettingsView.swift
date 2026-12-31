@@ -13,8 +13,7 @@ struct SettingsView: View {
     @AppStorage("hideTalkNewsReality") private var hideTalkNewsReality: Bool = false
     @AppStorage("minImdbRating") private var minImdbRating: Double = 0.0
     @AppStorage("hiddenLanguages") private var hiddenLanguagesRaw: String = ""
-    @AppStorage("traktToken") private var traktToken: String = ""
-    @AppStorage("simklToken") private var simklToken: String = ""
+    @ObservedObject private var tokens = TokenStore.shared
     @AppStorage("torBoxApiKey") private var torBoxKey: String = ""
     @AppStorage("realDebridApiKey") private var realDebridKey: String = ""
 
@@ -40,7 +39,7 @@ struct SettingsView: View {
     }
 
     private var accountsSummary: String {
-        let connected = [!traktToken.isEmpty, !simklToken.isEmpty].filter { $0 }.count
+        let connected = [!tokens.traktToken.isEmpty, !tokens.simklToken.isEmpty].filter { $0 }.count
         return connected == 0 ? "Not connected" : "\(connected) connected"
     }
 
@@ -780,7 +779,6 @@ struct SubtitlesSettingsView: View {
     @AppStorage("subtitleBackground") private var selectedBackground: String = "None"
     @AppStorage("subtitlePosition") private var selectedPosition: String = "Normal"
     @AppStorage("openSubtitlesUsername") private var openSubUsername: String = ""
-    @AppStorage("openSubtitlesPassword") private var openSubPassword: String = ""
 
     @State private var showSavedToast = false
     private let bgColor = Color(hex: "#0B1017")
@@ -1483,8 +1481,7 @@ struct SwitchProfileView: View {
 
 struct ConnectedAccountsView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
-    @AppStorage("traktToken") private var traktToken: String = ""
-    @AppStorage("simklToken") private var simklToken: String = ""
+    @ObservedObject private var tokens = TokenStore.shared
     @State private var showTraktSheet = false
     @State private var showSimklSheet = false
     private let bgColor = Color(hex: "#0B1017")
@@ -1510,9 +1507,9 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(traktToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
+                            Text(tokens.traktToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(traktToken.isEmpty ? .secondary : theme.accent)
+                                .foregroundStyle(tokens.traktToken.isEmpty ? .secondary : theme.accent)
                         }
                         Text(tr("Synchroniseer je kijkgeschiedenis en My List automatisch met Trakt."))
                             .font(.caption)
@@ -1521,12 +1518,12 @@ struct ConnectedAccountsView: View {
                         Button {
                             showTraktSheet = true
                         } label: {
-                            Text(traktToken.isEmpty ? tr("Trakt koppelen") : tr("Trakt beheren"))
+                            Text(tokens.traktToken.isEmpty ? tr("Trakt koppelen") : tr("Trakt beheren"))
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(traktToken.isEmpty ? .black : .white)
+                                .foregroundStyle(tokens.traktToken.isEmpty ? .black : .white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
-                                .background(traktToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
+                                .background(tokens.traktToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(MHFlatButtonStyle())
@@ -1542,9 +1539,9 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(simklToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
+                            Text(tokens.simklToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(simklToken.isEmpty ? .secondary : theme.accent)
+                                .foregroundStyle(tokens.simklToken.isEmpty ? .secondary : theme.accent)
                         }
                         Text(tr("Houd films, series en anime bij via Simkl."))
                             .font(.caption)
@@ -1553,12 +1550,12 @@ struct ConnectedAccountsView: View {
                         Button {
                             showSimklSheet = true
                         } label: {
-                            Text(simklToken.isEmpty ? tr("Simkl koppelen") : tr("Simkl beheren"))
+                            Text(tokens.simklToken.isEmpty ? tr("Simkl koppelen") : tr("Simkl beheren"))
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(simklToken.isEmpty ? .black : .white)
+                                .foregroundStyle(tokens.simklToken.isEmpty ? .black : .white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
-                                .background(simklToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
+                                .background(tokens.simklToken.isEmpty ? theme.accent : Color.white.opacity(0.1))
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(MHFlatButtonStyle())
@@ -1577,11 +1574,11 @@ struct ConnectedAccountsView: View {
         .navigationTitle(tr("Connected accounts"))
         #endif
         .alert("Trakt API Token", isPresented: $showTraktSheet) {
-            SecureField("Plak Trakt token", text: $traktToken)
+            SecureField("Plak Trakt token", text: $tokens.traktToken)
             Button(tr("Klaar")) {}
         }
         .alert("Simkl API Token", isPresented: $showSimklSheet) {
-            SecureField("Plak Simkl token", text: $simklToken)
+            SecureField("Plak Simkl token", text: $tokens.simklToken)
             Button(tr("Klaar")) {}
         }
     }
@@ -1592,5 +1589,35 @@ struct ConnectedAccountsView: View {
         #else
         16
         #endif
+    }
+}
+
+/// Trakt- en Simkl-tokens staan in de Keychain in plaats van in UserDefaults.
+@MainActor
+final class TokenStore: ObservableObject {
+    static let shared = TokenStore()
+
+    @Published var traktToken: String {
+        didSet { OpenSubtitlesAccount.save(traktToken, "traktToken") }
+    }
+    @Published var simklToken: String {
+        didSet { OpenSubtitlesAccount.save(simklToken, "simklToken") }
+    }
+
+    private init() {
+        traktToken = Self.load("traktToken")
+        simklToken = Self.load("simklToken")
+        // Ongebruikt wachtwoordveld uit een oudere versie opruimen
+        UserDefaults.standard.removeObject(forKey: "openSubtitlesPassword")
+    }
+
+    /// Verhuist een oude waarde eenmalig; wist die pas als de Keychain hem heeft.
+    private static func load(_ key: String) -> String {
+        if let old = UserDefaults.standard.string(forKey: key), !old.isEmpty {
+            OpenSubtitlesAccount.save(old, key)
+            guard OpenSubtitlesAccount.read(key) == old else { return old }
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        return OpenSubtitlesAccount.read(key)
     }
 }

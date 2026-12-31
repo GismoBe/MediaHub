@@ -285,6 +285,12 @@ struct DiscoverView: View {
                             .tint(theme.accent)
                             .frame(maxWidth: .infinity, minHeight: 360)
                     } else {
+                        if cinemeta.loadFailed {
+                            MHRetryView(message: "Couldn't load films and series.") {
+                                Task { await cinemeta.loadCatalogs() }
+                            }
+                        }
+
                         #if !os(tvOS)
                         if !heroItems.isEmpty {
                             TabView(selection: $heroIndex) {
@@ -1016,5 +1022,25 @@ private struct MHResumeCard: View {
         #else
         340
         #endif
+    }
+}
+
+/// Foutmelding met een knop om het nog eens te proberen.
+struct MHRetryView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Label(tr(message), systemImage: "wifi.exclamationmark")
+                .font(.headline)
+            Text(tr("Check your internet connection."))
+                .font(.caption)
+                .opacity(0.7)
+            Button(tr("Try again"), action: retry)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .padding(30)
     }
 }
