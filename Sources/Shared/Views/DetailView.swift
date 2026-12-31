@@ -238,10 +238,10 @@ struct MediaDetailView: View {
                                 .clipShape(Capsule())
 
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 12) {
+                                    HStack(spacing: 36) {
                                         ForEach(availableSeasons, id: \.self) { season in
-                                            MHChipButton(
-                                                title: "Season \(season)",
+                                            MHSeasonTab(
+                                                title: "Seizoen \(season)",
                                                 isSelected: selectedSeason == season,
                                                 accent: theme.accent
                                             ) {
@@ -256,7 +256,7 @@ struct MediaDetailView: View {
                                 }
 
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 18) {
+                                    HStack(alignment: .top, spacing: 32) {
                                         ForEach(episodesForSelectedSeason) { ep in
                                             let epNum = ep.episode ?? 1
                                             let watched = hubStore.isEpisodeWatched(
@@ -272,19 +272,22 @@ struct MediaDetailView: View {
                                             } label: {
                                                 EpisodeCardView(
                                                     episode: ep,
+                                                    seriesName: current.name,
                                                     theme: theme,
                                                     isSelected: selectedEpisode == epNum,
-                                                    isWatched: watched,
-                                                    onToggleWatched: {
-                                                        hubStore.toggleEpisodeWatched(
-                                                            seriesId: current.id,
-                                                            season: selectedSeason,
-                                                            episode: epNum
-                                                        )
-                                                    }
+                                                    isWatched: watched
                                                 )
                                             }
                                             .buttonStyle(MHFlatButtonStyle())
+                                            .contextMenu {
+                                                Button(watched ? "Markeer als niet bekeken" : "Markeer als bekeken") {
+                                                    hubStore.toggleEpisodeWatched(
+                                                        seriesId: current.id,
+                                                        season: selectedSeason,
+                                                        episode: epNum
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                     .padding(.vertical, 20)
@@ -682,102 +685,115 @@ private struct MHStreamCard: View {
     }
 }
 
+struct MHSeasonTab: View {
+    let title: String
+    let isSelected: Bool
+    let accent: Color
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(.subheadline.weight(isSelected ? .bold : .semibold))
+                    .foregroundStyle(isFocused ? Color.black : Color.white.opacity(isSelected ? 1 : 0.65))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(isFocused ? Color.white : Color.clear, in: Capsule())
+                Rectangle()
+                    .fill(isSelected ? accent : Color.clear)
+                    .frame(height: 4)
+                    .padding(.horizontal, 14)
+            }
+            .fixedSize()
+        }
+        .buttonStyle(MHFlatButtonStyle())
+        .focused($isFocused)
+    }
+}
+
 struct EpisodeCardView: View {
     let episode: CinemetaEpisode
+    let seriesName: String
     let theme: AppTheme
     var isSelected: Bool = false
     var isWatched: Bool = false
-    var onToggleWatched: (() -> Void)? = nil
     @Environment(\.isFocused) private var isFocused
 
     private var cardWidth: CGFloat {
         #if os(tvOS)
-        560
+        480
         #else
         260
         #endif
     }
 
-    private var cardHeight: CGFloat {
-        #if os(tvOS)
-        330
-        #else
-        150
-        #endif
+    private var imageHeight: CGFloat { cardWidth * 9 / 16 }
+
+    // "released" begint met yyyy-MM-dd, dus tekst vergelijken volstaat
+    private var isUpcoming: Bool {
+        guard let raw = episode.released, raw.count >= 10 else { return false }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return String(raw.prefix(10)) > formatter.string(from: Date())
     }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
+        VStack(alignment: .leading, spacing: 10) {
             AsyncImage(url: URL(string: episode.thumbnail ?? "")) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Color.white.opacity(0.08)
+                ZStack {
+                    Color.white.opacity(0.1)
+                    Text(seriesName)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                }
             }
-            .frame(width: cardWidth, height: cardHeight)
-            .clipped()
+            .frame(width: cardWidth, height: imageHeight)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(alignment: .topTrailing) {
+                if isWatched {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(Color.green)
+                        .padding(10)
+                }
+            }
             .overlay(
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.85)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(isFocused ? Color.white : (isSelected ? theme.accent : Color.clear), lineWidth: isFocused ? 5 : 3)
             )
 
-            if let onToggle = onToggleWatched {
-                VStack {
-                    HStack {
-                        Spacer()
-                        Button(action: onToggle) {
-                            Image(systemName: isWatched ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(isWatched ? Color.green : Color.white.opacity(0.75))
-                                .padding(6)
-                                .background(Color.black.opacity(0.45))
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(MHFlatButtonStyle())
-                        .padding(8)
-                    }
-                    Spacer()
-                }
+            if let date = episode.formattedDate {
+                Text(date)
+                    .font(.caption2)
+                    .opacity(0.7)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("AFLEVERING \(episode.episode ?? 1)")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(isSelected ? theme.accent : Color.white.opacity(0.2))
-                    .foregroundStyle(isSelected ? .black : .white)
-                    .clipShape(Capsule())
+            Text("\(episode.episode ?? 1). \(episode.displayTitle)")
+                .font(.caption.weight(.bold))
+                .lineLimit(1)
 
-                Text(episode.displayTitle)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-
-                if let overview = episode.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                }
-
-                if let date = episode.formattedDate {
-                    Text(date)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
+            if let overview = episode.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.caption2)
+                    .opacity(0.8)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
-            .padding(20)
+
+            if isUpcoming {
+                Text("Binnenkort beschikbaar")
+                    .font(.caption2.weight(.semibold))
+                    .opacity(0.65)
+            }
         }
-        .frame(width: cardWidth, height: cardHeight)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(isFocused ? Color.white : (isSelected ? theme.accent : Color.white.opacity(0.15)), lineWidth: isFocused ? 5 : (isSelected ? 2 : 1))
-        )
+        .foregroundStyle(.white)
+        .frame(width: cardWidth, alignment: .topLeading)
     }
 }
