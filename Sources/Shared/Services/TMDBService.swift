@@ -16,6 +16,22 @@ enum TMDBService {
         return saved.isEmpty ? "b917ded78406cd200e0ddfb67c80daa6" : saved
     }
 
+    /// YouTube-sleutel van de trailer (Nederlands of Engels), leeg als er geen is.
+    static func fetchTrailer(imdbId: String, type: String) async -> String {
+        guard imdbId.hasPrefix("tt") else { return "" }
+        let base = "https://api.themoviedb.org/3/"
+        let series = type == "series"
+        let found = await MediaServerService.json("\(base)find/\(imdbId)?external_source=imdb_id&api_key=\(apiKey)") as? [String: Any]
+        let list = found?[series ? "tv_results" : "movie_results"] as? [[String: Any]]
+        guard let id = list?.first?["id"] as? Int else { return "" }
+        let url = "\(base)\(series ? "tv" : "movie")/\(id)/videos?include_video_language=nl,en,null&api_key=\(apiKey)"
+        let data = await MediaServerService.json(url) as? [String: Any]
+        let videos = (data?["results"] as? [[String: Any]] ?? []).filter { $0["site"] as? String == "YouTube" }
+        let best = videos.first { $0["type"] as? String == "Trailer" }
+            ?? videos.first { $0["type"] as? String == "Teaser" }
+        return best?["key"] as? String ?? ""
+    }
+
     static func fetchCast(imdbId: String, type: String) async -> [TMDBCastMember] {
         guard !apiKey.isEmpty else { return [] }
 
