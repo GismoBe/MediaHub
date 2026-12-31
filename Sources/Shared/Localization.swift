@@ -20,6 +20,13 @@ private let mhTranslations: [String: (en: String, nl: String)] = {
     All|Alles
     KNOWN FOR|BEKEND VAN
     Directed by|Regie
+    Best available|Beste kwaliteit
+    Offline|Offline
+    actief|actief
+    Picture|Afbeelding
+    Annuleer|Annuleer
+    Standaard profiel|Standaard profiel
+    Als standaard|Als standaard
     Created by|Bedacht door
     Ratings and awards|Scores en prijzen
     Choose an episode to see streams|Kies een aflevering om streams te zien
