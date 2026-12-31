@@ -404,6 +404,7 @@ private struct AddProfileSheet: View {
                 }
             }
             .padding(.top, 20)
+            .buttonStyle(MHActionStyle())
         }
     }
 
@@ -418,6 +419,11 @@ private struct AddProfileSheet: View {
     }
 
     var body: some View {
+        ZStack {
+        // Aparte laag, zodat de achtergrond tot aan de randen van de tv loopt
+        Color(hex: "#0B1017").ignoresSafeArea()
+        LinearGradient(colors: [Color(hex: colorHex).opacity(0.45), .clear],
+                       startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
         ScrollView {
             #if os(tvOS)
             HStack(alignment: .top, spacing: 90) {
@@ -429,10 +435,30 @@ private struct AddProfileSheet: View {
             VStack(spacing: 28) { card; form }.padding()
             #endif
         }
+        }
         .foregroundStyle(.white)
-        .background(LinearGradient(colors: [Color(hex: colorHex).opacity(0.35), Color(hex: "#0B1017")],
-                                   startPoint: .topLeading, endPoint: .center)
-            .background(Color(hex: "#0B1017")).ignoresSafeArea())
+    }
+}
+
+private struct MHActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Pill(configuration: configuration) }
+
+    private struct Pill: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.subheadline.weight(.bold))
+                .padding(.horizontal, 30)
+                .padding(.vertical, 16)
+                .foregroundStyle(isFocused ? Color.black : Color.white)
+                .background(isFocused ? Color.white : Color.white.opacity(0.16), in: Capsule())
+                .opacity(isEnabled ? 1 : 0.4)
+                .scaleEffect(isFocused ? 1.08 : 1)
+                .animation(.easeOut(duration: 0.15), value: isFocused)
+        }
     }
 }
 
@@ -539,6 +565,7 @@ private struct EditProfileEmojiSheet: View {
                     } label: { Image(systemName: "trash") }
                 }
             }
+            .buttonStyle(MHActionStyle())
         }
     }
 
@@ -553,6 +580,11 @@ private struct EditProfileEmojiSheet: View {
     }
 
     var body: some View {
+        ZStack {
+        // Aparte laag, zodat de achtergrond tot aan de randen van de tv loopt
+        Color(hex: "#0B1017").ignoresSafeArea()
+        LinearGradient(colors: [Color(hex: colorHex).opacity(0.45), .clear],
+                       startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
         ScrollView {
             #if os(tvOS)
             HStack(alignment: .top, spacing: 90) {
@@ -564,10 +596,8 @@ private struct EditProfileEmojiSheet: View {
             VStack(spacing: 28) { card; form }.padding()
             #endif
         }
+        }
         .foregroundStyle(.white)
-        .background(LinearGradient(colors: [Color(hex: colorHex).opacity(0.35), Color(hex: "#0B1017")],
-                                   startPoint: .topLeading, endPoint: .center)
-            .background(Color(hex: "#0B1017")).ignoresSafeArea())
         .onAppear {
             if let profile {
                 name = profile.name

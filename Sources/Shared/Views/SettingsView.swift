@@ -160,6 +160,8 @@ struct SettingsView: View {
                     }
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -259,7 +261,7 @@ private struct MHProfileCardLink: View {
                     Text(hubStore.activeProfile.name)
                         .font(.headline.bold())
                         .foregroundStyle(.white)
-                    Text(hubStore.activeProfile.isKids ? "Kids Profile" : "MediaHub · Full Access")
+                    Text(tr(hubStore.activeProfile.isKids ? "Kids profile" : "Full access"))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.6))
                 }
@@ -412,6 +414,8 @@ struct ExternalPlayerView: View {
                         .padding(.horizontal, 4)
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -495,8 +499,7 @@ struct PreferencesView: View {
                         .foregroundStyle(.white)
                     #endif
 
-                    RatingKeysView()
-
+                    
                     MHSectionHeader(title: "Language")
 
                     HStack(spacing: 12) {
@@ -588,8 +591,12 @@ struct PreferencesView: View {
                         )
                     }
 
+                    RatingKeysView()
+                        .padding(.top, 30)
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -607,6 +614,11 @@ struct PreferencesView: View {
 }
 
 struct DesignView: View {
+    #if os(tvOS)
+    private let themeWidth: CGFloat = 400
+    #else
+    private let themeWidth: CGFloat = 150
+    #endif
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     private let bgColor = Color(hex: "#0B1017")
     private var currentTheme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
@@ -625,52 +637,40 @@ struct DesignView: View {
 
                     MHSectionHeader(title: tr("Kies een thema"))
 
-                    ForEach(AppTheme.allCases) { item in
-                        Button {
-                            appThemeRaw = item.rawValue
-                        } label: {
-                            HStack(spacing: 14) {
-                                ZStack(alignment: .bottomLeading) {
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(item.background)
-                                        .frame(width: 56, height: 38)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .stroke(Color.white.opacity(0.15), lineWidth: 1)
-                                        )
-                                    HStack(spacing: 4) {
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .fill(item.cardBackground)
-                                            .frame(width: 24, height: 14)
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .fill(item.accent)
-                                            .frame(width: 14, height: 14)
-                                    }
-                                    .padding(6)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: themeWidth), spacing: 40)], spacing: 40) {
+                ForEach(AppTheme.allCases) { item in
+                    Button { appThemeRaw = item.rawValue } label: {
+                        VStack(spacing: 14) {
+                            ZStack(alignment: .bottomLeading) {
+                                Rectangle().fill(item.background)
+                                HStack(spacing: 10) {
+                                    RoundedRectangle(cornerRadius: 8).fill(item.cardBackground).frame(width: 90, height: 54)
+                                    RoundedRectangle(cornerRadius: 8).fill(item.cardBackground).frame(width: 90, height: 54)
+                                    Circle().fill(item.accent).frame(width: 30, height: 30)
                                 }
-
-                                Text(item.rawValue)
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(.white)
-                                Spacer()
-                                if appThemeRaw == item.rawValue {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(currentTheme.accent)
-                                }
+                                .padding(18)
                             }
-                            .padding(14)
-                            .background(Color.white.opacity(0.06))
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16)
-                                    .stroke(appThemeRaw == item.rawValue ? currentTheme.accent : Color.clear, lineWidth: 1.5)
-                            )
+                            .frame(height: themeWidth * 0.55)
+                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                            HStack {
+                                if appThemeRaw == item.rawValue { Image(systemName: "checkmark.circle.fill") }
+                                Text(item.rawValue)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.bottom, 8)
                         }
-                        .buttonStyle(MHFlatButtonStyle())
-                        .mhDisableNativeFocusEffect()
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.card)
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
                 }
+            }
+        }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -723,31 +723,12 @@ struct HomeRowsView: View {
 
                     ForEach(hubStore.homeRows.indices, id: \.self) { index in
                         HStack(spacing: 12) {
-                            VStack(spacing: 6) {
-                                Button {
-                                    moveUp(index)
-                                } label: {
-                                    Image(systemName: "arrow.up")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(index == 0 ? .secondary.opacity(0.4) : theme.accent)
-                                }
-                                .buttonStyle(MHFlatButtonStyle())
-                                .mhDisableNativeFocusEffect()
-                                .disabled(index == 0)
+                            MHRoundButton(icon: "arrow.up") { moveUp(index) }
+                        .disabled(index == 0)
+                    MHRoundButton(icon: "arrow.down") { moveDown(index) }
+                        .disabled(index == hubStore.homeRows.count - 1)
 
-                                Button {
-                                    moveDown(index)
-                                } label: {
-                                    Image(systemName: "arrow.down")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(index == hubStore.homeRows.count - 1 ? .secondary.opacity(0.4) : theme.accent)
-                                }
-                                .buttonStyle(MHFlatButtonStyle())
-                                .mhDisableNativeFocusEffect()
-                                .disabled(index == hubStore.homeRows.count - 1)
-                            }
-
-                            MHToggleRow(
+                    MHToggleRow(
                                 title: hubStore.homeRows[index].title,
                                 isOn: $hubStore.homeRows[index].isEnabled,
                                 accent: theme.accent
@@ -771,6 +752,8 @@ struct HomeRowsView: View {
                     .padding(.top, 8)
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -852,10 +835,10 @@ struct SubtitlesSettingsView: View {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 16)
                                     .fill(Color(hex: "#101820"))
-                                    .frame(height: 110)
+                                    .frame(height: 220)
 
                                 Text(tr("This is how your subtitles will look."))
-                                    .font(.system(size: previewFontSize, weight: .semibold))
+                                    .font(.system(size: previewFontSize * 2, weight: .semibold))
                                     .foregroundStyle(previewColor)
                                     .shadow(color: .black.opacity(previewOutlineOpacity), radius: previewOutlineRadius)
                                     .padding(.horizontal, 12)
@@ -881,6 +864,8 @@ struct SubtitlesSettingsView: View {
                 OpenSubtitlesLoginView()
             }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
                 .padding(.bottom, 32)
             }
         }
@@ -899,10 +884,7 @@ struct SubtitlesSettingsView: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(tr(title))
-            .font(.title3.weight(.heavy).italic())
-            .foregroundStyle(.secondary)
-            .tracking(0.8)
+        MHSectionHeader(title: title)
     }
 
     private func optionCard(title: String, items: [String], selection: Binding<String>) -> some View {
@@ -985,7 +967,7 @@ private struct FlowChipGrid: View {
 
     var body: some View {
         #if os(tvOS)
-        let columns = [GridItem(.adaptive(minimum: 220), spacing: 14)]
+        let columns = [GridItem(.adaptive(minimum: 360), spacing: 24)]
         #else
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 8)]
         #endif
@@ -1030,12 +1012,12 @@ struct DownloadsView: View {
 
                     if downloadedList.isEmpty {
                         VStack(spacing: 14) {
-                            Spacer(minLength: 100)
+                            Spacer(minLength: 180)
                             Image(systemName: "arrow.down.circle")
-                                .font(.system(size: 48))
+                                .font(.system(size: 120))
                                 .foregroundStyle(theme.accent.opacity(0.8))
                             Text(tr("Nog geen downloads"))
-                                .font(.headline)
+                                .font(.title2.bold())
                                 .foregroundStyle(.white)
                             Text(tr("Films en afleveringen die je offline opslaat verschijnen hier."))
                                 .font(.subheadline)
@@ -1070,6 +1052,8 @@ struct DownloadsView: View {
                     }
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -1157,6 +1141,8 @@ struct ProfileProtectionView: View {
                     }
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -1248,6 +1234,8 @@ struct LinkDevicesView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -1459,6 +1447,8 @@ struct SwitchProfileView: View {
                     }
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
@@ -1520,7 +1510,7 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(traktToken.isEmpty ? tr("Niet verbonden") : "Verbonden")
+                            Text(traktToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(traktToken.isEmpty ? .secondary : theme.accent)
                         }
@@ -1531,7 +1521,7 @@ struct ConnectedAccountsView: View {
                         Button {
                             showTraktSheet = true
                         } label: {
-                            Text(traktToken.isEmpty ? "Connect Trakt" : "Manage Trakt")
+                            Text(traktToken.isEmpty ? tr("Trakt koppelen") : tr("Trakt beheren"))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(traktToken.isEmpty ? .black : .white)
                                 .frame(maxWidth: .infinity)
@@ -1552,7 +1542,7 @@ struct ConnectedAccountsView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(simklToken.isEmpty ? tr("Niet verbonden") : "Verbonden")
+                            Text(simklToken.isEmpty ? tr("Niet verbonden") : tr("Verbonden"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(simklToken.isEmpty ? .secondary : theme.accent)
                         }
@@ -1563,7 +1553,7 @@ struct ConnectedAccountsView: View {
                         Button {
                             showSimklSheet = true
                         } label: {
-                            Text(simklToken.isEmpty ? "Connect Simkl" : "Manage Simkl")
+                            Text(simklToken.isEmpty ? tr("Simkl koppelen") : tr("Simkl beheren"))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(simklToken.isEmpty ? .black : .white)
                                 .frame(maxWidth: .infinity)
@@ -1579,6 +1569,8 @@ struct ConnectedAccountsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .padding(tvOSPadding)
+                .frame(maxWidth: 1500)
+                .frame(maxWidth: .infinity)
             }
         }
         #if !os(tvOS)
