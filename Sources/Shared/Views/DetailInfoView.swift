@@ -116,11 +116,12 @@ struct DetailInfoView: View {
                 ForEach(info.scores, id: \.self) { badge($0) }
             }
 
-            if let description = item.description, !description.isEmpty {
+            if let description = item.description, !description.isEmpty, description != "Plot unknown." {
                 Text(description)
                     .font(.callout)
                     .lineLimit(3)
                     .frame(maxWidth: 1100, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
             let credits = [info.director.isEmpty ? "" : tr("Directed by") + " " + info.director, info.awards]

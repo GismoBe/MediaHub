@@ -9,6 +9,7 @@ struct MediaDetailView: View {
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
     @State private var showMore = false
+    @State private var cleanBackdrop: String?
     @State private var activeQuality = ""
     @State private var activeInfo = ""
     @State private var episodeChosen = false
@@ -96,6 +97,22 @@ struct MediaDetailView: View {
             && hubStore.isEpisodeWatched(seriesId: current.id, season: selectedSeason, episode: selectedEpisode)
     }
 
+    // Achtergrond zonder ingebakken titel (TMDB: beelden zonder taal)
+    @MainActor
+    private func textlessBackdrop(id: String, isSeries: Bool) async -> String? {
+        guard id.hasPrefix("tt") else { return nil }
+        let base = "https://api.themoviedb.org/3/"
+        let key = "api_key=\(TMDBService.apiKey)"
+        let found = await MediaServerService.json("\(base)find/\(id)?external_source=imdb_id&\(key)") as? [String: Any]
+        let results = found?[isSeries ? "tv_results" : "movie_results"] as? [[String: Any]]
+        guard let number = results?.first?["id"] as? Int else { return nil }
+        let kind = isSeries ? "tv" : "movie"
+        let images = await MediaServerService.json("\(base)\(kind)/\(number)/images?include_image_language=null&\(key)") as? [String: Any]
+        let backdrops = images?["backdrops"] as? [[String: Any]]
+        guard let path = backdrops?.first?["file_path"] as? String else { return nil }
+        return "https://image.tmdb.org/t/p/original" + path
+    }
+
     private var titleText: some View {
         Text(current.name.uppercased())
             .font(.system(size: titleSize, weight: .heavy))
@@ -138,7 +155,7 @@ struct MediaDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     ZStack(alignment: .bottomLeading) {
-                        AsyncImage(url: URL(string: current.background ?? current.poster ?? "")) { image in
+                        AsyncImage(url: URL(string: cleanBackdrop ?? current.background ?? current.poster ?? "")) { image in
                             image.resizable().scaledToFill()
                         } placeholder: {
                             Color(hex: "#111820")
@@ -447,6 +464,9 @@ struct MediaDetailView: View {
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .task(id: item.id) {
+            cleanBackdrop = await textlessBackdrop(id: item.id, isSeries: item.type == "series")
+        }
         .task {
             if let fetched = await cinemeta.fetchDetail(type: item.type, id: item.id) {
                 detailedItem = fetched
