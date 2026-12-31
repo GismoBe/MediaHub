@@ -236,6 +236,7 @@ enum MediaFilterHelper {
 }
 
 struct DiscoverView: View {
+    @State private var resumeBadges: [String: String] = [:]
     @ObservedObject var cinemeta: CinemetaService
     @EnvironmentObject var hubStore: MediaHubStore
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
@@ -336,8 +337,12 @@ struct DiscoverView: View {
                                 title: "CONTINUE WATCHING",
                                 subtitle: "Pick up where you left off",
                                 items: hubStore.continueWatching,
-                                cinemeta: cinemeta
+                                cinemeta: cinemeta,
+                                badges: resumeBadges
                             )
+                            // Opnieuw uitlezen als je van de speler terugkomt
+                            .onAppear { resumeBadges = makeResumeBadges() }
+                            .onChange(of: hubStore.continueWatching) { _, _ in resumeBadges = makeResumeBadges() }
                         }
 
                         if !comingSoon.isEmpty && !hubStore.activeProfile.isKids && !kidsModeDefault {
@@ -409,6 +414,26 @@ struct DiscoverView: View {
         case "topRated":       return "Highest rated on IMDb"
         default: return nil
         }
+    }
+
+    /// "Hervatten · 12:14" per titel, met de aflevering erbij voor series.
+    private func makeResumeBadges() -> [String: String] {
+        var result: [String: String] = [:]
+        for item in hubStore.continueWatching {
+            var key = item.id
+            var episode = ""
+            if item.type == "series", let last = PlaybackProgress.lastEpisode(of: item.id) {
+                key += ":\(last.season):\(last.episode)"
+                episode = " · S\(last.season)E\(last.episode)"
+            }
+            guard let position = PlaybackProgress.position(for: key) else { continue }
+            let t = Int(position)
+            let time = t >= 3600
+                ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+                : String(format: "%d:%02d", t / 60, t % 60)
+            result[item.id] = tr("Resume") + episode + " · " + time
+        }
+        return result
     }
 
     private func itemsForRow(_ id: String) -> [MediaItem] {
@@ -707,6 +732,14 @@ struct PosterCard: View {
         #endif
     }
 
+    #if os(tvOS)
+    private let starSize: CGFloat = 22
+    private let starSpacing: CGFloat = 10
+    #else
+    private let starSize: CGFloat = 11
+    private let starSpacing: CGFloat = 4
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             AsyncImage(url: imageURL) { image in
@@ -761,10 +794,10 @@ struct PosterCard: View {
 
                 HStack(spacing: 6) {
                     if let rating = item.imdbRating, !rating.isEmpty {
-                        HStack(spacing: 3) {
+                        HStack(spacing: starSpacing) {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.white.opacity(0.75))
+                                .font(.system(size: starSize))
+                                .foregroundStyle(Color(hex: "#FFD97A"))
                             Text(rating)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.75))

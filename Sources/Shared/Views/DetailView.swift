@@ -342,10 +342,8 @@ struct MediaDetailView: View {
 
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 10) {
-                                Text(current.type != "series" ? "STREAMS" : (episodeChosen ? "STREAMS · S\(selectedSeason)E\(selectedEpisode)" : tr("Choose an episode to see streams")))
-                                    .font(.title3.weight(.heavy))
-                                    .tracking(0.8)
-                                    .foregroundStyle(.white)
+                                MHSectionTitle(title: current.type == "series" && !episodeChosen ? tr("Choose an episode to see streams") : "STREAMS",
+                                               detail: current.type == "series" && episodeChosen ? "S\(selectedSeason) · E\(selectedEpisode)" : "")
                                 if isLoadingStreams {
                                     ProgressView()
                                         .tint(theme.accent)
@@ -416,10 +414,7 @@ struct MediaDetailView: View {
 
                         if !tmdbCast.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
-                                Text(tr("CAST"))
-                                    .font(.title3.weight(.heavy))
-                                    .tracking(0.8)
-                                    .foregroundStyle(.white)
+                                MHSectionTitle(title: tr("CAST"))
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 22) {
@@ -467,10 +462,7 @@ struct MediaDetailView: View {
 
                         if !similarItems.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
-                                Text(tr("MORE LIKE THIS"))
-                                    .font(.title3.weight(.heavy))
-                                    .tracking(0.8)
-                                    .foregroundStyle(.white)
+                                MHSectionTitle(title: tr("MORE LIKE THIS"))
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 24) {
@@ -923,5 +915,39 @@ struct EpisodeCardView: View {
         }
         .foregroundStyle(.white)
         .frame(width: cardWidth, alignment: .topLeading)
+    }
+}
+
+/// Rustige kop met een accentstreepje voor de secties op de detailpagina.
+struct MHSectionTitle: View {
+    let title: String
+    var detail = ""
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
+
+    #if os(tvOS)
+    private let size: CGFloat = 30
+    #else
+    private let size: CGFloat = 18
+    #endif
+
+    /// Teksten in hoofdletters worden gewone zinnen.
+    private var text: String {
+        title == title.uppercased() ? String(title.prefix(1)) + title.dropFirst().lowercased() : title
+    }
+
+    var body: some View {
+        HStack(spacing: size * 0.45) {
+            Capsule()
+                .fill((AppTheme(rawValue: appThemeRaw) ?? .mediaHub).accent)
+                .frame(width: size * 0.16, height: size)
+            Text(text)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(.white)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: size * 0.75, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
     }
 }
