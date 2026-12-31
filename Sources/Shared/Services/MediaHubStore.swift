@@ -5,6 +5,7 @@ struct UserProfile: Identifiable, Codable, Equatable {
     var name: String
     var avatarColorHex: String
     var isKids: Bool
+    var pin: String? = nil
 }
 
 struct HomeRowConfig: Identifiable, Codable, Equatable {
@@ -130,6 +131,22 @@ class MediaHubStore: ObservableObject {
         }
     }
 
+    func setPIN(_ pin: String?, for id: String) {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[index].pin = pin
+    }
+
+    /// Zet de vroegere gedeelde pincode eenmalig over naar elk niet-kinderprofiel.
+    private func adoptOldPIN() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "profilePinEnabled"), let old = defaults.string(forKey: "profilePinCode"), !old.isEmpty {
+            guard !profiles.isEmpty else { return }
+            for index in profiles.indices where !profiles[index].isKids { profiles[index].pin = old }
+        }
+        defaults.removeObject(forKey: "profilePinEnabled")
+        defaults.removeObject(forKey: "profilePinCode")
+    }
+
     func resetHomeRows() {
         homeRows = HomeRowConfig.defaultRows
     }
@@ -150,6 +167,7 @@ class MediaHubStore: ObservableObject {
             homeRows = decoded
         }
         isLoading = false
+        adoptOldPIN()
         loadProfileData()
     }
 
@@ -221,6 +239,9 @@ enum PlaybackProgress {
     static func save(_ seconds: Double, duration: Double, for key: String) {
         // De eerste 30 seconden tellen niet; na 95% is de titel uitgekeken.
         guard !key.isEmpty, seconds.isFinite, seconds > 30 else { return }
+        if duration > 0 && seconds > duration * 0.9 {
+            Task { @MainActor in TrackerSync.markWatched(key) }
+        }
         var all = UserDefaults.standard.dictionary(forKey: store("mh_progress")) ?? [:]
         if duration > 0 && seconds > duration * 0.95 {
             all.removeValue(forKey: key)
