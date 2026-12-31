@@ -10,6 +10,10 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Couldn't load films and series.|Films en series laden mislukt.
+    Couldn't load the cast.|Cast laden mislukt.
+    Check your internet connection.|Controleer je internetverbinding.
+    Try again|Opnieuw proberen
     en|nl
     Picture, audio and subtitles|Beeld, audio en ondertitels
     SPEED|SNELHEID
