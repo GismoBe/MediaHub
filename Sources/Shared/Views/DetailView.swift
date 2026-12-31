@@ -8,6 +8,7 @@ struct MediaDetailView: View {
     @StateObject private var downloadManager = DownloadManager.shared
     @Environment(\.openURL) var openURL
     @State private var showTrailerHelp = false
+    @State private var tmdbTrailer = ""
     @State private var showMore = false
     @State private var cleanBackdrop: String?
     @State private var activeQuality = ""
@@ -78,7 +79,9 @@ struct MediaDetailView: View {
     }
 
     private var trailerURL: URL? {
-        if let source = current.trailers?.first?.source, !source.isEmpty {
+        let own = current.trailers?.first?.source ?? ""
+        let source = own.isEmpty ? tmdbTrailer : own
+        if !source.isEmpty {
             return URL(string: "https://www.youtube.com/watch?v=\(source)")
         }
         return nil
@@ -171,6 +174,10 @@ struct MediaDetailView: View {
                             titleView
 
                             DetailInfoView(item: current)
+                                .task(id: current.id) {
+                                    tmdbTrailer = ""
+                                    tmdbTrailer = await TMDBService.fetchTrailer(imdbId: current.id, type: current.type)
+                                }
 
                             QualityBadges(names: fetchedStreams.map(\.filename),
                                           has4K: fetchedStreams.contains { $0.quality == "4K" })
@@ -198,6 +205,18 @@ struct MediaDetailView: View {
                                     hubStore.toggleMyList(current)
                                 }
 
+                                // Alleen zichtbaar als er echt een trailer is
+                                if let tURL = trailerURL {
+                                    MHRoundButton(icon: "film") {
+                                        // Apple TV heeft geen browser: open de YouTube-app
+                                        let link = tURL.absoluteString.replacingOccurrences(of: "https://", with: "youtube://")
+                                        openURL(URL(string: link) ?? tURL) { opened in
+                                            if !opened { showTrailerHelp = true }
+                                        }
+                                    }
+                                    .accessibilityLabel("Trailer")
+                                }
+
                                 MHRoundButton(icon: "ellipsis") {
                                     showMore = true
                                 }
@@ -211,15 +230,6 @@ struct MediaDetailView: View {
                                             )
                                         } else {
                                             hubStore.markAsWatched(current)
-                                        }
-                                    }
-                                    if let tURL = trailerURL {
-                                        Button("Trailer") {
-                                            // Apple TV heeft geen browser: open de YouTube-app
-                                            let link = tURL.absoluteString.replacingOccurrences(of: "https://", with: "youtube://")
-                                            openURL(URL(string: link) ?? tURL) { opened in
-                                                if !opened { showTrailerHelp = true }
-                                            }
                                         }
                                     }
                                 }
@@ -839,7 +849,7 @@ struct EpisodeCardView: View {
                 Text(overview)
                     .font(.caption2)
                     .opacity(0.8)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
             }
 

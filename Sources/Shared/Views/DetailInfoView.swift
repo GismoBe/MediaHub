@@ -124,7 +124,7 @@ struct DetailInfoView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
-            let credits = [info.director.isEmpty ? "" : tr("Directed by") + " " + info.director, info.awards]
+            let credits = [info.director.isEmpty ? "" : tr(item.type == "series" ? "Created by" : "Directed by") + " " + info.director, info.awards]
                 .filter { !$0.isEmpty }
             if !credits.isEmpty {
                 Text(credits.joined(separator: "  ·  ")).font(.caption2).opacity(0.85).lineLimit(1)
