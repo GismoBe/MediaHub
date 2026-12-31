@@ -10,6 +10,17 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Watched films and episodes are sent to Trakt.|Bekeken films en afleveringen worden naar Trakt gestuurd.
+    Watched films and episodes are sent to Simkl.|Bekeken films en afleveringen worden naar Simkl gestuurd.
+    Go to this address on your phone and enter the code|Ga op je telefoon naar dit adres en vul de code in
+    Sign-in failed. Try again.|Aanmelden mislukt. Probeer opnieuw.
+    Disconnect|Ontkoppelen
+    Enter PIN|Voer pincode in
+    Set PIN|Pincode instellen
+    Change PIN|Pincode wijzigen
+    Remove PIN|Pincode verwijderen
+    Spoiler shield|Spoilerschild
+    Next episode|Volgende aflevering
     Couldn't load films and series.|Films en series laden mislukt.
     Couldn't load the cast.|Cast laden mislukt.
     Check your internet connection.|Controleer je internetverbinding.
