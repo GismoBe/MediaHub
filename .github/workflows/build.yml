@@ -1,4 +1,4 @@
-name: Build iOS & tvOS IPA
+name: Build tvOS IPA
 
 on:
   push:
@@ -29,25 +29,8 @@ jobs:
         run: |
           xcodebuild -resolvePackageDependencies \
             -project StreamApp.xcodeproj \
-            -scheme StreamApp-iOS \
-            -derivedDataPath build/iOS
-
-      - name: Build iOS (Unsigned)
-        run: |
-          xcodebuild -project StreamApp.xcodeproj \
-            -scheme StreamApp-iOS \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build/iOS \
-            ASSETCATALOG_COMPILER_APPICON_NAME="" \
-            INFOPLIST_KEY_CFBundleIconName="" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
-          mkdir -p Payload
-          cp -r build/iOS/Build/Products/Release-iphoneos/*.app Payload/
-          zip -r StreamApp-iOS.ipa Payload
-          rm -rf Payload
+            -scheme StreamApp-tvOS \
+            -derivedDataPath build/tvOS
 
       - name: Build tvOS (Unsigned)
         run: |
@@ -69,5 +52,4 @@ jobs:
         with:
           name: StreamApp-IPAs
           path: |
-            StreamApp-iOS.ipa
             StreamApp-tvOS.ipa
