@@ -20,6 +20,12 @@ private let mhTranslations: [String: (en: String, nl: String)] = {
     All|Alles
     KNOWN FOR|BEKEND VAN
     Directed by|Regie
+    Verbonden|Verbonden
+    Trakt koppelen|Trakt koppelen
+    Trakt beheren|Trakt beheren
+    Simkl koppelen|Simkl koppelen
+    Simkl beheren|Simkl beheren
+    Full access|Volledige toegang
     Best available|Beste kwaliteit
     Offline|Offline
     actief|actief
