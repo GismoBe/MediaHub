@@ -89,7 +89,7 @@ struct SettingsView: View {
                             MHSettingsCardLink(
                                 icon: "list.bullet.rectangle",
                                 title: "Home rows",
-                                value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) active",
+                                value: "\(hubStore.homeRows.filter { $0.isEnabled }.count) \(tr("actief"))",
                                 theme: theme
                             ) { HomeRowsView() }
 
@@ -299,28 +299,30 @@ private struct MHSettingsCardLink<Destination: View>: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(isFocused ? theme.accent : .white.opacity(0.8))
-                    .frame(width: 34)
+                    .font(.headline)
+                    .foregroundStyle(isFocused ? Color.black : Color.white)
+                    .frame(width: 64, height: 64)
+                    .background(isFocused ? Color.white : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
 
-                Text(tr(title))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr(title))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(tr(value))
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
 
                 Spacer()
-
-                Text(value)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(isFocused ? .white : .white.opacity(0.35))
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 20)
+            .padding(.vertical, 14)
             .background(Color.white.opacity(isFocused ? 0.14 : 0.06))
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .overlay(

@@ -455,6 +455,25 @@ private struct AddProfileSheet: View {
     }
 }
 
+private struct MHRingStyle: ButtonStyle {
+    let selected: Bool
+    func makeBody(configuration: Configuration) -> some View { Ring(configuration: configuration, selected: selected) }
+
+    private struct Ring: View {
+        let configuration: Configuration
+        let selected: Bool
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .padding(5)
+                .overlay(Capsule().stroke(Color.white.opacity(isFocused ? 1 : (selected ? 0.55 : 0)), lineWidth: isFocused ? 4 : 2))
+                .scaleEffect(isFocused ? 1.12 : 1)
+                .animation(.easeOut(duration: 0.15), value: isFocused)
+        }
+    }
+}
+
 private struct EditProfileEmojiSheet: View {
     @EnvironmentObject var hubStore: MediaHubStore
     @Environment(\.dismiss) var dismiss
@@ -464,94 +483,115 @@ private struct EditProfileEmojiSheet: View {
     @Binding var autoSelectDefault: Bool
 
     @State private var selectedEmoji = "🦊"
-    @FocusState private var isDefaultFocused: Bool
-    @FocusState private var isDeleteFocused: Bool
+    @State private var name = ""
+    @State private var colorHex = "#E8683C"
 
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    if let profile = hubStore.profiles.first(where: { $0.id == profileId }) {
-                        Circle()
-                            .fill(Color(hex: profile.avatarColorHex))
-                            .frame(width: 96, height: 96)
-                            .overlay(Text(selectedEmoji).font(.system(size: 48)))
+    private let colors = ["#E8683C", "#E5484D", "#F5A524", "#30A46C", "#12A5B5", "#2F7CF6", "#6E56CF", "#D6409F", "#64748B"]
 
-                        Text(profile.name)
-                            .font(.title3.bold())
-                            .foregroundStyle(.white)
+    #if os(tvOS)
+    private let tile: CGFloat = 76
+    private let preview: CGFloat = 260
+    #else
+    private let tile: CGFloat = 46
+    private let preview: CGFloat = 110
+    #endif
 
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 12)], spacing: 12) {
-                            ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
-                                MHEmojiOptionButton(
-                                    emoji: emoji,
-                                    isSelected: selectedEmoji == emoji,
-                                    accent: theme.accent
-                                ) {
-                                    selectedEmoji = emoji
-                                    ProfileAvatarStore.setEmoji(emoji, for: profileId)
-                                }
-                            }
+    private var profile: UserProfile? { hubStore.profiles.first { $0.id == profileId } }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr(title).uppercased()).font(.caption2.weight(.heavy)).tracking(1.5).opacity(0.6)
+            content()
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 22) {
+            Circle()
+                .fill(Color(hex: colorHex))
+                .frame(width: preview, height: preview)
+                .overlay(Text(selectedEmoji).font(.system(size: preview * 0.5)))
+                .shadow(color: Color(hex: colorHex).opacity(0.7), radius: 40)
+            Text(name).font(.title3.bold()).lineLimit(1)
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 34) {
+            section("Name") { TextField(tr("Name"), text: $name) }
+            section("Picture") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: tile + 10), spacing: 14)], alignment: .leading, spacing: 14) {
+                    ForEach(ProfileAvatarStore.availableEmojis, id: \.self) { emoji in
+                        Button { selectedEmoji = emoji } label: {
+                            Text(emoji).font(.system(size: tile * 0.5))
+                                .frame(width: tile, height: tile)
+                                .background(Color.white.opacity(0.14), in: Circle())
                         }
-
-                        Button {
-                            defaultProfileId = profileId
-                            autoSelectDefault = true
-                        } label: {
-                            HStack {
-                                Image(systemName: defaultProfileId == profileId ? "checkmark.circle.fill" : "circle")
-                                Text(defaultProfileId == profileId ? tr("Dit is je standaard profiel") : tr("Instellen als standaard profiel"))
-                                Spacer()
-                            }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(defaultProfileId == profileId ? theme.accent : .white)
-                            .padding(14)
-                            .background(Color.white.opacity(isDefaultFocused ? 0.16 : 0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(isDefaultFocused ? Color.white : Color.clear, lineWidth: 2)
-                            )
-                        }
-                        .buttonStyle(MHFlatButtonStyle())
-                        .mhDisableNativeFocusEffect()
-                        .focused($isDefaultFocused)
-
-                        if hubStore.profiles.count > 1 {
-                            Button(role: .destructive) {
-                                hubStore.deleteProfile(profile)
-                                dismiss()
-                            } label: {
-                                Label("Profiel verwijderen", systemImage: "trash")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(12)
-                                    .background(Color.red.opacity(isDeleteFocused ? 0.3 : 0.15))
-                                    .foregroundStyle(.red)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(isDeleteFocused ? Color.red : Color.clear, lineWidth: 2)
-                                    )
-                            }
-                            .buttonStyle(MHFlatButtonStyle())
-                            .mhDisableNativeFocusEffect()
-                            .focused($isDeleteFocused)
-                        }
+                        .buttonStyle(MHRingStyle(selected: selectedEmoji == emoji))
                     }
                 }
-                .padding()
             }
-            .background(Color(hex: "#0B1017").ignoresSafeArea())
-            .navigationTitle(tr("Profiel bewerken"))
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(tr("Klaar")) { dismiss() }
+            section("Background") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 10)], alignment: .leading, spacing: 10) {
+                    ForEach(colors, id: \.self) { hex in
+                        Button { colorHex = hex } label: {
+                            Circle().fill(Color(hex: hex)).frame(width: tile * 0.7, height: tile * 0.7)
+                        }
+                        .buttonStyle(MHRingStyle(selected: colorHex == hex))
+                    }
                 }
             }
-            .onAppear {
-                if let profile = hubStore.profiles.first(where: { $0.id == profileId }) {
-                    selectedEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
+            HStack(spacing: 20) {
+                Button { save() } label: { Label(tr("Save"), systemImage: "checkmark") }
+                Button(tr("Annuleer")) { dismiss() }
+                Button {
+                    defaultProfileId = profileId
+                    autoSelectDefault = true
+                } label: {
+                    Label(tr(defaultProfileId == profileId ? "Standaard profiel" : "Als standaard"),
+                          systemImage: defaultProfileId == profileId ? "star.fill" : "star")
                 }
+                if hubStore.profiles.count > 1, let profile {
+                    Button(role: .destructive) {
+                        hubStore.deleteProfile(profile)
+                        dismiss()
+                    } label: { Image(systemName: "trash") }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        if let i = hubStore.profiles.firstIndex(where: { $0.id == profileId }) {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { hubStore.profiles[i].name = trimmed }
+            hubStore.profiles[i].avatarColorHex = colorHex
+        }
+        ProfileAvatarStore.setEmoji(selectedEmoji, for: profileId)
+        dismiss()
+    }
+
+    var body: some View {
+        ScrollView {
+            #if os(tvOS)
+            HStack(alignment: .top, spacing: 90) {
+                card.frame(width: 420).padding(.top, 80)
+                form.frame(maxWidth: 1000)
+            }
+            .padding(60)
+            #else
+            VStack(spacing: 28) { card; form }.padding()
+            #endif
+        }
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: [Color(hex: colorHex).opacity(0.35), Color(hex: "#0B1017")],
+                                   startPoint: .topLeading, endPoint: .center)
+            .background(Color(hex: "#0B1017")).ignoresSafeArea())
+        .onAppear {
+            if let profile {
+                name = profile.name
+                colorHex = profile.avatarColorHex
+                selectedEmoji = ProfileAvatarStore.emoji(for: profile.id, fallbackName: profile.name)
             }
         }
     }
