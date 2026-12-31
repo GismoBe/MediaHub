@@ -20,6 +20,7 @@ private let mhTranslations: [String: (en: String, nl: String)] = {
     All|Alles
     KNOWN FOR|BEKEND VAN
     Directed by|Regie
+    Created by|Bedacht door
     Ratings and awards|Scores en prijzen
     Choose an episode to see streams|Kies een aflevering om streams te zien
     When on, subtitles for what you play are fetched from OpenSubtitles and shown over the video.|Als dit aan staat, worden ondertitels opgehaald bij OpenSubtitles en over het beeld getoond.
