@@ -10,6 +10,7 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Resume|Hervatten
     Watched films and episodes are sent to Trakt.|Bekeken films en afleveringen worden naar Trakt gestuurd.
     Watched films and episodes are sent to Simkl.|Bekeken films en afleveringen worden naar Simkl gestuurd.
     Go to this address on your phone and enter the code|Ga op je telefoon naar dit adres en vul de code in
