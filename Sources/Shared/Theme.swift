@@ -84,12 +84,13 @@ struct MHSectionHeader: View {
     let title: String
 
     var body: some View {
-        Text(title.uppercased())
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
+        HStack(spacing: 12) {
+            Capsule().fill(Color.white).frame(width: 6, height: 28)
+            Text(tr(title).uppercased()).font(.caption.weight(.heavy)).tracking(2)
+            Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
+        }
+        .foregroundStyle(.white)
+        .padding(.top, 18)
     }
 }
 
