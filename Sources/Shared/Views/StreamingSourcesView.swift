@@ -34,6 +34,11 @@ struct StreamingSourcesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                #if os(tvOS)
+                Text(tr("Streaming sources"))
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                #endif
                 MHSectionHeader(title: "Debrid & Usenet")
 
                 sourceRow(title: "TorBox", configured: !sourcesStore.torboxKey.isEmpty, editor: .torbox)
@@ -189,10 +194,14 @@ struct StreamingSourcesView: View {
                 }
                 .padding(.top, 4)
             }
-            .padding()
+            .padding(40)
+            .frame(maxWidth: 1500)
+            .frame(maxWidth: .infinity)
         }
         .background(MHBackground())
+        #if !os(tvOS)
         .navigationTitle(tr("Streaming sources"))
+        #endif
         .sheet(item: $activeEditor) { editor in
             SourceEditorSheet(editor: editor, theme: theme)
                 .environmentObject(sourcesStore)
