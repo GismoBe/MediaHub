@@ -92,6 +92,7 @@ struct AetherEnginePlayerView: View {
     var subtitles: [SubtitleTrack] = []
     var quality = ""
     var info = ""
+    var progressKey = ""
 
     @State private var delay = 0.0          // ondertitels later (+) of eerder (-)
     @AppStorage("subtitlesLanguage") private var wantedLanguage = "Off"
@@ -174,7 +175,10 @@ struct AetherEnginePlayerView: View {
             }
         }
         .task { await start() }
-        .onDisappear { engine?.stop() }
+        .onDisappear {
+            saveProgress()
+            engine?.stop()
+        }
     }
 
     #if os(tvOS)
@@ -190,8 +194,15 @@ struct AetherEnginePlayerView: View {
             engine = newEngine
             try await newEngine.load(url: url)
             newEngine.play()
+            if let position = PlaybackProgress.position(for: progressKey) {
+                await newEngine.seek(to: position)
+            }
             try await Task.sleep(for: .seconds(1.5))
             withAnimation(.easeOut(duration: 0.4)) { showIntro = false }
+            while !Task.isCancelled {
+                try await Task.sleep(for: .seconds(5))
+                saveProgress()
+            }
         } catch is CancellationError {
         } catch {
             engine?.stop()
@@ -234,7 +245,13 @@ struct AetherEnginePlayerView: View {
         }.joined(separator: "\n")
     }
 
+    private func saveProgress() {
+        guard let engine else { return }
+        PlaybackProgress.save(engine.clock.currentTime, duration: engine.duration, for: progressKey)
+    }
+
     private func close() {
+        saveProgress()
         engine?.stop()
         dismiss()
     }
