@@ -93,6 +93,12 @@ struct AetherEnginePlayerView: View {
     var quality = ""
     var info = ""
     var progressKey = ""
+    var onNext: (() -> Void)? = nil
+
+    @State private var remaining = Double.infinity
+    @State private var nextCancelled = false
+    @State private var nextStarted = false
+    @FocusState private var nextFocused: Bool
 
     @State private var delay = 0.0          // ondertitels later (+) of eerder (-)
     @AppStorage("subtitlesLanguage") private var wantedLanguage = "Off"
@@ -123,7 +129,10 @@ struct AetherEnginePlayerView: View {
                 MHPlayerControls(engine: engine, clock: engine.clock, title: title,
                                  subtitles: subtitles, choice: choice, onChoose: choose,
                                  info: info, wanted: wantedLanguage, delay: $delay,
-                                 onTime: { showSubtitle(at: $0 - delay) }, onClose: close)
+                                 onTime: {
+                                     showSubtitle(at: $0 - delay)
+                                     if engine.duration > 60 { remaining = engine.duration - engine.clock.currentTime }
+                                 }, onClose: close)
             } else if let failure {
                 Text(failure).foregroundStyle(.white).padding(40)
             } else {
@@ -149,6 +158,20 @@ struct AetherEnginePlayerView: View {
                         .padding(.bottom, subtitleBottomPadding)
                 }
                 .allowsHitTesting(false)
+            }
+
+            if let onNext, let engine, !nextCancelled, remaining <= 20 {
+                HStack(spacing: 20) {
+                    Button("\(tr("Next episode")) (\(Int(max(0, remaining))))") { startNext(onNext) }
+                        .focused($nextFocused)
+                    Button(tr("Annuleer")) { nextCancelled = true }
+                }
+                .padding(60)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .onAppear { nextFocused = true }
+                .onChange(of: remaining) { _, _ in
+                    if remaining <= 1 { startNext(onNext) }
+                }
             }
 
             // "Nu te zien"-scherm tot het beeld er is
@@ -243,6 +266,13 @@ struct AetherEnginePlayerView: View {
             case .image: return nil
             }
         }.joined(separator: "\n")
+    }
+
+    private func startNext(_ action: () -> Void) {
+        guard !nextStarted else { return }
+        nextStarted = true
+        saveProgress()
+        action()
     }
 
     private func saveProgress() {
