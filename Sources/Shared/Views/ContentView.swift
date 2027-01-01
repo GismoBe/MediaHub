@@ -567,6 +567,10 @@ struct HeroBannerView: View {
             .padding(.horizontal, heroInset)
             .padding(.bottom, 60)
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(tvOS)
+            // Vangt 'omhoog' vanaf elke cover op, niet alleen vanaf de linkse
+            .focusSection()
+            #endif
         }
         .task(id: item.id) {
             overview = ""
