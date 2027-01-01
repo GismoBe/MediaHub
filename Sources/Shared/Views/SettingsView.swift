@@ -432,6 +432,7 @@ struct ExternalPlayerView: View {
 
 struct PreferencesView: View {
     @AppStorage("spoilerShield") private var spoilerShield = false
+    @AppStorage("losslessAudio") private var losslessAudio = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     @AppStorage("preferredQuality") private var preferredQuality: String = "Best available"
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
@@ -569,6 +570,8 @@ struct PreferencesView: View {
                         MHToggleRow(title: "Rotate the Home banner", isOn: $rotateHomeBanner, accent: theme.accent)
 
                         MHToggleRow(title: "Spoiler shield", isOn: $spoilerShield, accent: theme.accent)
+
+                        MHToggleRow(title: "Lossless audio", isOn: $losslessAudio, accent: theme.accent)
 
                         MHToggleRow(
                             title: "Trailer button",
