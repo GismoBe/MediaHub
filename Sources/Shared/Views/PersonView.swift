@@ -63,7 +63,7 @@ struct PersonView: View {
     }
 
     private func load() async {
-        let url = "https://api.themoviedb.org/3/person/\(personId)?append_to_response=combined_credits&api_key=\(TMDBService.apiKey)"
+        let url = "https://api.themoviedb.org/3/person/\(personId)?append_to_response=combined_credits&language=\(TMDBService.language)&api_key=\(TMDBService.apiKey)"
         guard let d = await MediaServerService.json(url) as? [String: Any] else { return }
         if let path = d["profile_path"] as? String { photo = URL(string: "https://image.tmdb.org/t/p/h632" + path) }
         details = [d["known_for_department"] as? String, d["birthday"] as? String, d["place_of_birth"] as? String]

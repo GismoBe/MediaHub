@@ -462,6 +462,7 @@ struct HeroBannerView: View {
     @FocusState private var isTrailerFocused: Bool
 
     private let bgColor = Color(hex: "#0B1017")
+    @State private var overview = ""
 
     #if os(tvOS)
     private let heroTitleSize: CGFloat = 68
@@ -518,7 +519,7 @@ struct HeroBannerView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
 
-                if let desc = item.description, !desc.isEmpty {
+                if let desc = overview.isEmpty ? item.description : overview, !desc.isEmpty {
                     Text(desc)
                         .font(.callout)
                         .foregroundStyle(.white.opacity(0.85))
@@ -566,6 +567,10 @@ struct HeroBannerView: View {
             .padding(.horizontal, heroInset)
             .padding(.bottom, 60)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: item.id) {
+            overview = ""
+            overview = await TMDBService.fetchOverview(imdbId: item.id, type: item.type)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -733,90 +738,88 @@ struct PosterCard: View {
     }
 
     #if os(tvOS)
-    private let starSize: CGFloat = 22
-    private let starSpacing: CGFloat = 10
+    private let radius: CGFloat = 28
+    private let infoFont: Font = .system(size: 22, weight: .semibold)
     #else
-    private let starSize: CGFloat = 11
-    private let starSpacing: CGFloat = 4
+    private let radius: CGFloat = 16
+    private let infoFont: Font = .system(size: 11, weight: .semibold)
     #endif
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            AsyncImage(url: imageURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color.white.opacity(0.08))
-                    .overlay(
-                        Text(item.name)
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white)
-                            .padding(12)
-                    )
+    private var genre: String? {
+        guard let first = item.genres?.first else { return nil }
+        if TMDBService.language.hasPrefix("en") { return first }
+        let dutch = ["Action": "Actie", "Adventure": "Avontuur", "Animation": "Animatie", "Comedy": "Komedie",
+                     "Crime": "Misdaad", "Documentary": "Documentaire", "Family": "Familie",
+                     "History": "Historisch", "Music": "Muziek", "Mystery": "Mysterie",
+                     "Romance": "Romantiek", "War": "Oorlog", "Sci-Fi": "Sciencefiction"]
+        return dutch[first] ?? first
+    }
+
+    private var infoLine: some View {
+        HStack(spacing: 6) {
+            if let rating = item.imdbRating, !rating.isEmpty {
+                Image(systemName: "star.fill").foregroundStyle(Color(hex: "#FFD97A"))
+                Text(rating)
             }
-            .frame(width: cardWidth, height: cardHeight)
-            .overlay(alignment: .bottomLeading) {
+            if let text = genre ?? item.releaseInfo, !text.isEmpty {
+                if !(item.imdbRating ?? "").isEmpty { Text(verbatim: "·") }
+                Text(text)
+            }
+        }
+        .font(infoFont)
+        .foregroundStyle(.white)
+        .lineLimit(1)
+    }
+
+    var body: some View {
+        AsyncImage(url: imageURL) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            RoundedRectangle(cornerRadius: radius)
+                .fill(Color.white.opacity(0.08))
+                .overlay(
+                    Text(item.name)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
+                        .padding(12)
+                )
+        }
+        .frame(width: cardWidth, height: cardHeight)
+        .overlay(alignment: .bottom) {
+            VStack(alignment: isWide ? .leading : .center, spacing: 6) {
                 if isWide {
                     Text(item.name)
                         .font(.title3.weight(.heavy))
                         .foregroundStyle(.white)
                         .lineLimit(2)
-                        .padding(22)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
-                                                   startPoint: .top, endPoint: .bottom))
                 }
+                infoLine
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(alignment: .top) {
-                if let badge {
-                    Text(badge)
-                        .font(.caption2.bold())
-                        .foregroundStyle(.yellow)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
-                        .padding(10)
-                }
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
-            )
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.name)
-                    .font(.callout.weight(.semibold))
-                    .lineLimit(1)
-                    .frame(width: cardWidth, alignment: .leading)
-                    .foregroundStyle(.white)
-
-                HStack(spacing: 6) {
-                    if let rating = item.imdbRating, !rating.isEmpty {
-                        HStack(spacing: starSpacing) {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: starSize))
-                                .foregroundStyle(Color(hex: "#FFD97A"))
-                            Text(rating)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.75))
-                        }
-                    }
-                    if let rating = item.imdbRating, !rating.isEmpty,
-                       let year = item.releaseInfo, !year.isEmpty {
-                        Text(tr("·"))
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.4))
-                    }
-                    if let year = item.releaseInfo, !year.isEmpty {
-                        Text(year)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
-                    }
-                }
+            .padding(.horizontal, isWide ? 24 : 10)
+            .padding(.bottom, 16)
+            .padding(.top, 60)
+            .frame(width: cardWidth, alignment: isWide ? .leading : .center)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                       startPoint: .top, endPoint: .bottom))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: radius))
+        .overlay(alignment: .top) {
+            if let badge {
+                Text(badge)
+                    .font(.caption2.bold())
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(10)
             }
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: radius)
+                .stroke(isFocused ? Color.white : Color.white.opacity(0.08), lineWidth: isFocused ? 3 : 1)
+        )
+        .shadow(color: .white.opacity(isFocused ? 0.35 : 0), radius: 24)
         .scaleEffect(isFocused && !expands ? 1.06 : 1.0)
         .animation(.easeInOut(duration: 0.3), value: isFocused)
     }

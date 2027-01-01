@@ -3,6 +3,7 @@ import SwiftUI
 /// Extra filminformatie: TMDB voor tagline en regie, MDBList voor scores, OMDb voor prijzen.
 struct MovieInfo {
     var tagline = ""
+    var overview = ""
     var certification = ""
     var director = ""
     var tmdbScore = ""
@@ -23,8 +24,9 @@ struct MovieInfo {
         let list = found?[isSeries ? "tv_results" : "movie_results"] as? [[String: Any]]
         if let number = list?.first?["id"] as? Int {
             let extra = isSeries ? "credits,content_ratings" : "credits,release_dates"
-            let d = await MediaServerService.json("\(tmdb)\(kind)/\(number)?append_to_response=\(extra)&\(key)") as? [String: Any]
+            let d = await MediaServerService.json("\(tmdb)\(kind)/\(number)?append_to_response=\(extra)&language=\(TMDBService.language)&\(key)") as? [String: Any]
             info.tagline = d?["tagline"] as? String ?? ""
+            info.overview = d?["overview"] as? String ?? ""
             if let v = d?["vote_average"] as? Double, v > 0 { info.tmdbScore = String(format: "%.1f", v) }
             if let m = d?["runtime"] as? Int, m > 0 { info.runtime = m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m" }
             if isSeries {
@@ -116,7 +118,7 @@ struct DetailInfoView: View {
                 ForEach(info.scores, id: \.self) { badge($0) }
             }
 
-            if let description = item.description, !description.isEmpty, description != "Plot unknown." {
+            if let description = info.overview.isEmpty ? item.description : info.overview, !description.isEmpty, description != "Plot unknown." {
                 Text(description)
                     .font(.callout)
                     .lineLimit(3)
