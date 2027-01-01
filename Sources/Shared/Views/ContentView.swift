@@ -41,7 +41,6 @@ struct ContentView: View {
         .environmentObject(sourcesStore)
         .environmentObject(hubStore)
         .preferredColorScheme(.dark)
-        .overlay { SplashView() }
         .task {
             await cinemeta.loadCatalogs()
         }
