@@ -24,15 +24,26 @@ struct SnowView: View {
     }
 }
 
-/// Gedeelde achtergrond: blauw verloop met sneeuw.
+/// Gedeelde achtergrond: verloop met een gloed in de accentkleur en sneeuw.
 struct MHBackground: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
 
     var body: some View {
-        let theme = AppTheme(rawValue: appThemeRaw) ?? .mediaHub
+        MHThemeBackdrop(theme: AppTheme(rawValue: appThemeRaw) ?? .mediaHub)
+    }
+}
+
+struct MHThemeBackdrop: View {
+    let theme: AppTheme
+
+    var body: some View {
         ZStack {
             LinearGradient(colors: theme.gradient, startPoint: .top, endPoint: .bottom)
             Color.black.opacity(0.35)
+            if theme != .black {
+                RadialGradient(colors: [theme.accent.opacity(0.22), .clear],
+                               center: .topTrailing, startRadius: 0, endRadius: 1100)
+            }
             if theme.hasSnow && [12, 1, 2].contains(Calendar.current.component(.month, from: Date())) { SnowView() }
         }
         .ignoresSafeArea()

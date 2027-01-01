@@ -626,10 +626,17 @@ struct DesignView: View {
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.mediaHub.rawValue
     private let bgColor = Color(hex: "#0B1017")
     private var currentTheme: AppTheme { AppTheme(rawValue: appThemeRaw) ?? .mediaHub }
+    @FocusState private var focusedTheme: AppTheme?
+    /// Thema waar je nu op staat; pas na klikken wordt het bewaard.
+    private var previewTheme: AppTheme { focusedTheme ?? currentTheme }
 
     var body: some View {
         ZStack {
-            MHBackground()
+            MHThemeBackdrop(theme: previewTheme)
+                .animation(.easeInOut(duration: 0.35), value: previewTheme)
+
+            VStack(spacing: 20) {
+            preview
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -666,6 +673,7 @@ struct DesignView: View {
                     }
                     #if os(tvOS)
                     .buttonStyle(.card)
+                    .focused($focusedTheme, equals: item)
                     #else
                     .buttonStyle(.plain)
                     #endif
@@ -676,10 +684,48 @@ struct DesignView: View {
                 .frame(maxWidth: 1500)
                 .frame(maxWidth: .infinity)
             }
+            }
         }
         #if !os(tvOS)
         .navigationTitle(tr("Design"))
         #endif
+    }
+
+    /// Klein voorbeeld van het startscherm in het gekozen kleurenschema.
+    private var preview: some View {
+        let theme = previewTheme
+        let scale = themeWidth / 400
+        return VStack(alignment: .leading, spacing: 16 * scale) {
+            HStack {
+                Text(theme.rawValue).font(.title3.bold()).foregroundStyle(.white)
+                Spacer()
+                Capsule().fill(theme.accent).frame(width: 120 * scale, height: 10 * scale)
+            }
+            Label("Play", systemImage: "play.fill")
+                .font(.headline)
+                .foregroundStyle(.black)
+                .padding(.horizontal, 36 * scale)
+                .padding(.vertical, 12 * scale)
+                .background(theme.accent, in: Capsule())
+            HStack(spacing: 20 * scale) {
+                ForEach(0..<5, id: \.self) { n in
+                    RoundedRectangle(cornerRadius: 20 * scale)
+                        .fill(theme.cardBackground)
+                        .frame(width: (n == 0 ? 260 : 110) * scale, height: 150 * scale)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20 * scale)
+                                .stroke(n == 0 ? theme.accent : .clear, lineWidth: 3)
+                        )
+                }
+            }
+        }
+        .padding(28 * scale)
+        .frame(width: 900 * scale)
+        .background(
+            LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 28 * scale)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 28 * scale).stroke(.white.opacity(0.15)))
     }
 
     private var tvOSPadding: CGFloat {
