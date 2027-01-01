@@ -88,31 +88,81 @@ struct MHPosterTint: View {
     }
 }
 
-/// Korte openingsanimatie met het logo.
+/// Openingsanimatie: een lijn tekent een scherm, daarna verschijnt het logo.
 struct MHSplash<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+    @State private var opened = false
+    @State private var logo = false
+    @State private var words = false
     @State private var done = false
 
     var body: some View {
         ZStack {
             content().disabled(!done)
             if !done {
-                ZStack {
-                    Color(red: 0.03, green: 0.05, blue: 0.09).ignoresSafeArea()
-                    Label("MediaHub", systemImage: "play.circle.fill")
-                        .font(.system(size: 64, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .scaleEffect(shown ? 1 : 0.8)
-                        .opacity(shown ? 1 : 0)
-                }
-                .transition(.opacity)
+                intro.transition(.opacity)
             }
         }
-        .task {
-            withAnimation(.easeOut(duration: 0.8)) { shown = true }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            withAnimation(.easeInOut(duration: 0.5)) { done = true }
+        .task { await play() }
+    }
+
+    private var intro: some View {
+        GeometryReader { geo in
+            let u = min(geo.size.width / 1920, geo.size.height / 700)
+            ZStack {
+                LinearGradient(colors: [Color(hex: "#0C1E4E"), Color(hex: "#040818")],
+                               startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Color(hex: "#1D5BD0").opacity(logo ? 0.55 : 0.2), .clear],
+                               center: .center, startRadius: 0, endRadius: 900 * u)
+
+                RoundedRectangle(cornerRadius: 48 * u, style: .continuous)
+                    .trim(from: 0, to: drawn ? 1 : 0)
+                    .stroke(LinearGradient(colors: [Color(hex: "#2DD4BF"), .white],
+                                           startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: 5 * u, lineCap: .round))
+                    .frame(width: (opened ? 1500 : 360) * u, height: (opened ? 760 : 300) * u)
+                    .opacity(opened ? 0 : 1)
+
+                HStack(spacing: 34 * u) {
+                    MHBundleImage(name: "mh_logo_mark")
+                        .scaledToFit()
+                        .frame(height: 210 * u)
+                        .scaleEffect(logo ? 1 : 0.6)
+                        .shadow(color: Color(hex: "#2DD4BF").opacity(0.6), radius: 40 * u)
+                    if words {
+                        MHBundleImage(name: "mh_logo_text")
+                            .scaledToFit()
+                            .frame(height: 130 * u)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
+                    }
+                }
+                .opacity(logo ? 1 : 0)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+        .ignoresSafeArea()
+    }
+
+    private func pause(_ seconds: Double) async {
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+
+    private func play() async {
+        if reduceMotion {
+            logo = true
+            words = true
+            await pause(1.2)
+        } else {
+            withAnimation(.easeInOut(duration: 0.9)) { drawn = true }
+            await pause(0.9)
+            withAnimation(.easeOut(duration: 0.6)) { opened = true }
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { logo = true }
+            await pause(0.5)
+            withAnimation(.easeOut(duration: 0.6)) { words = true }
+            await pause(1.4)
+        }
+        withAnimation(.easeInOut(duration: 0.5)) { done = true }
     }
 }
