@@ -1,5 +1,6 @@
 #if os(tvOS)
 import SwiftUI
+import AetherEngine
 
 struct LiveChannel: Identifiable, Hashable {
     let id: String, name: String, group: String
@@ -190,10 +191,41 @@ private struct LivePlayer: View {
 
     var body: some View {
         let ch = list.indices.contains(index) ? list[index] : first
-        AetherEnginePlayerView(url: ch.url, title: ch.name, onZap: { step in
+        return AetherEnginePlayerView(url: ch.url, title: ch.name, onZap: { step in
             if !list.isEmpty { index = (index + step + list.count) % list.count }
         })
         .id(ch.id)
+        .task(id: ch.id) { remember(ch) }
+    }
+
+    private func remember(_ ch: LiveChannel) {
+        let k = ch.streamID ?? ch.url.absoluteString
+        var list = (UserDefaults.standard.string(forKey: "live_recent") ?? "").components(separatedBy: "\n").filter { !$0.isEmpty && $0 != k }
+        list.insert(k, at: 0)
+        UserDefaults.standard.set(list.prefix(15).joined(separator: "\n"), forKey: "live_recent")
+    }
+}
+
+/// Klein live beeld. Start pas na een korte stilstand, zodat snel scrollen niets opent.
+private struct MiniPlayer: View {
+    let url: URL
+    @State private var engine: AetherEngine?
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let engine { AetherPlayerSurface(engine: engine) } else { ProgressView() }
+        }
+        .task {
+            do {
+                try await Task.sleep(for: .seconds(1))
+                let e = try AetherEngine()
+                engine = e
+                try await e.load(url: url, startPosition: nil, options: LoadOptions())
+                if Task.isCancelled { e.stop() } else { e.play() }
+            } catch {}
+        }
+        .onDisappear { engine?.stop(); engine = nil }
     }
 }
 
@@ -230,11 +262,25 @@ struct LiveTVView: View {
     @State private var lookback: LiveChannel?
 
     private var accent: Color { (AppTheme(rawValue: themeRaw) ?? .mediaHub).accent }
+    @AppStorage("live_hidden") private var hidden = ""
+    @AppStorage("live_recent") private var recent = ""
+    @State private var editGroups = false
+    private let recentGroup = "Laatst bekeken"
+    private var hiddenSet: Set<String> { Set(hidden.components(separatedBy: "\n")) }
+    private var visibleGroups: [String] { model.groups.filter { !hiddenSet.contains($0) } }
+    private func toggleHidden(_ g: String) {
+        var h = hiddenSet
+        if h.remove(g) == nil { h.insert(g) }
+        hidden = h.joined(separator: "\n")
+    }
     private let favoritesGroup = "★ Favorieten"
     private var favoriteSet: Set<String> { Set(favorites.components(separatedBy: "\n")) }
     private func key(_ ch: LiveChannel) -> String { ch.streamID ?? ch.url.absoluteString }
     private var shown: [LiveChannel] {
-        if !query.isEmpty { return model.channels.filter { $0.name.localizedCaseInsensitiveContains(query) } }
+        if !query.isEmpty { let h = hiddenSet; return model.channels.filter { !h.contains($0.group) && $0.name.localizedCaseInsensitiveContains(query) } }
+        if group == recentGroup {
+            return recent.components(separatedBy: "\n").compactMap { k in model.channels.first { key($0) == k } }
+        }
         if group == favoritesGroup { let f = favoriteSet; return model.channels.filter { f.contains(key($0)) } }
         return model.channels.filter { $0.group == group }
     }
@@ -250,13 +296,29 @@ struct LiveTVView: View {
         }
         .onAppear { if address.isEmpty || (mode == "xtream" && (user.isEmpty || pass.isEmpty)) { setup = true } }
         .task { if !address.isEmpty && model.channels.isEmpty { await reload() } }
+        .fullScreenCover(isPresented: $editGroups, onDismiss: {
+            if hiddenSet.contains(group) { group = visibleGroups.first ?? favoritesGroup }
+        }) {
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    Text("Categorieën tonen of verbergen").font(.title3).bold()
+                    ForEach(model.groups, id: \.self) { g in
+                        Button { toggleHidden(g) } label: {
+                            Label(g, systemImage: hiddenSet.contains(g) ? "circle" : "checkmark.circle.fill").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(LiveRowStyle())
+                    }
+                }.frame(width: 900).padding(40)
+            }
+            .frame(maxWidth: .infinity).background(MHBackground())
+        }
         .fullScreenCover(item: $lookback) { ArchiveView(model: model, channel: $0) }
         .fullScreenCover(item: $playing) { LivePlayer(list: shown, index: shown.firstIndex(of: $0) ?? 0, first: $0) }
     }
 
     private func reload() async {
         await model.load(mode: mode, address: address, user: user, pass: pass)
-        group = model.groups.first ?? ""
+        group = visibleGroups.first ?? favoritesGroup
     }
 
     private var form: some View {
@@ -279,11 +341,13 @@ struct LiveTVView: View {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     Button { guide.toggle() } label: { Label(guide ? "Zenderlijst" : "Tv-gids", systemImage: "calendar").frame(maxWidth: .infinity, alignment: .leading) }
                         .buttonStyle(LiveRowStyle())
+                    Button { editGroups = true } label: { Label("Categorieën", systemImage: "eye.slash").frame(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(LiveRowStyle())
                     Button { setup = true } label: { Label("Bron wijzigen", systemImage: "gearshape").frame(maxWidth: .infinity, alignment: .leading) }
                         .buttonStyle(LiveRowStyle())
                     Divider()
-                    ForEach([favoritesGroup] + model.groups, id: \.self) { g in
-                        Button { group = g; query = "" } label: { Label(g, systemImage: g == favoritesGroup ? "star" : "folder").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
+                    ForEach([recentGroup, favoritesGroup] + visibleGroups, id: \.self) { g in
+                        Button { group = g; query = "" } label: { Label(g, systemImage: g == favoritesGroup ? "star" : g == recentGroup ? "clock" : "folder").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
                             .buttonStyle(LiveRowStyle(selected: g == group))
                     }
                 }.padding(12)
@@ -324,13 +388,20 @@ struct LiveTVView: View {
     private var preview: some View {
         let ch = shown.first { $0.id == focused } ?? shown.first
         let p = ch.flatMap { now($0) }
-        return VStack(alignment: .leading, spacing: 8) {
+        return HStack(alignment: .top, spacing: 30) {
+          Group {
+              if let ch, playing == nil, lookback == nil, !editGroups { MiniPlayer(url: ch.url).id(ch.id) } else { Color.black }
+          }
+          .frame(width: 400, height: 225).clipShape(RoundedRectangle(cornerRadius: 14))
+          VStack(alignment: .leading, spacing: 8) {
             Text(ch?.name ?? "").font(.caption).foregroundStyle(accent)
             Text(p?.title ?? "Geen informatie").font(.title3).bold().lineLimit(1)
             Text(p?.time ?? " ").font(.caption)
             Text(p?.info ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(3)
         }
-        .frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading)
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
     }
 
     private func row(_ ch: LiveChannel) -> some View {
