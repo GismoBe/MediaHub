@@ -15,6 +15,7 @@ class StreamingSourcesStore: ObservableObject {
     @Published var realDebridKey: String = "" { didSet { UserDefaults.standard.set(realDebridKey, forKey: "mh_realDebridKey") } }
     @Published var allDebridKey: String = "" { didSet { UserDefaults.standard.set(allDebridKey, forKey: "mh_allDebridKey") } }
     @Published var premiumizeKey: String = "" { didSet { UserDefaults.standard.set(premiumizeKey, forKey: "mh_premiumizeKey") } }
+    @Published var offcloudKey: String = "" { didSet { UserDefaults.standard.set(offcloudKey, forKey: "mh_offcloudKey") } }
     @Published var easynewsUser: String = "" { didSet { UserDefaults.standard.set(easynewsUser, forKey: "mh_easynewsUser") } }
     @Published var easynewsPass: String = "" { didSet { UserDefaults.standard.set(easynewsPass, forKey: "mh_easynewsPass") } }
 
@@ -35,6 +36,71 @@ class StreamingSourcesStore: ObservableObject {
 
     var enabledBuiltInCount: Int {
         builtInAddons.filter { $0.isEnabled }.count
+    }
+
+    @Published var verifyStatus: [String: String] = [:]
+    @Published var verifyingProvider: String?
+
+    func verifyKey(provider: String, rawKey: String) async {
+        let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            verifyStatus[provider] = "Missing API key"
+            return
+        }
+        verifyingProvider = provider
+        defer { verifyingProvider = nil }
+
+        let endpoint: (url: String, bearer: Bool)? = {
+            switch provider {
+            case "Real-Debrid":
+                let enc = key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key
+                return ("https://api.real-debrid.com/rest/1.0/user?auth_token=\(enc)", true)
+            case "TorBox":
+                return ("https://api.torbox.app/v1/api/user/me", true)
+            case "AllDebrid":
+                let enc = key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key
+                return ("https://api.alldebrid.com/v4/user?agent=MediaHub&apikey=\(enc)", false)
+            case "Premiumize":
+                let enc = key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key
+                return ("https://www.premiumize.me/api/account/info?apikey=\(enc)", false)
+            case "Offcloud":
+                return ("https://offcloud.com/api/account/info", true)
+            default:
+                return nil
+            }
+        }()
+
+        guard let ep = endpoint, let url = URL(string: ep.url) else {
+            verifyStatus[provider] = "Invalid API key"
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 12
+        if ep.bearer {
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        }
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                verifyStatus[provider] = "Invalid API key"
+                return
+            }
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if let status = json["status"] as? String, status.lowercased() == "error" {
+                    verifyStatus[provider] = "Invalid API key"
+                    return
+                }
+                if let success = json["success"] as? Bool, success == false {
+                    verifyStatus[provider] = "Invalid API key"
+                    return
+                }
+            }
+            verifyStatus[provider] = "Verified"
+        } catch {
+            verifyStatus[provider] = "Invalid API key"
+        }
     }
 
     func addCustomAddon(rawURL: String) {
@@ -73,6 +139,7 @@ class StreamingSourcesStore: ObservableObject {
         realDebridKey = UserDefaults.standard.string(forKey: "mh_realDebridKey") ?? ""
         allDebridKey = UserDefaults.standard.string(forKey: "mh_allDebridKey") ?? ""
         premiumizeKey = UserDefaults.standard.string(forKey: "mh_premiumizeKey") ?? ""
+        offcloudKey = UserDefaults.standard.string(forKey: "mh_offcloudKey") ?? ""
         easynewsUser = UserDefaults.standard.string(forKey: "mh_easynewsUser") ?? ""
         easynewsPass = UserDefaults.standard.string(forKey: "mh_easynewsPass") ?? ""
 
@@ -83,7 +150,6 @@ class StreamingSourcesStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "mh_builtInAddons"),
            let decoded = try? JSONDecoder().decode([StremioAddonItem].self, from: data),
            !decoded.isEmpty {
-            // Verwijder oude opgeslagen MediaFusion-vermelding automatisch
             builtInAddons = decoded.filter { $0.id != "mediafusion" }
         }
         if let data = UserDefaults.standard.data(forKey: "mh_customAddons"),
