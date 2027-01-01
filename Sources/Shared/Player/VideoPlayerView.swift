@@ -118,6 +118,10 @@ struct AetherEnginePlayerView: View {
     @State private var failure: String?
     @State private var subtitleCues: [MHCue] = []
     @State private var currentSubtitleText: String = ""
+    @State private var subtitleImages: [SubtitleImage] = []
+    @AppStorage("losslessAudio") private var losslessAudio = false
+    @Environment(\.openURL) private var openURL
+    @State private var vlcMissing = false
 
     var body: some View {
         ZStack {
@@ -126,6 +130,10 @@ struct AetherEnginePlayerView: View {
             if let engine {
                 AetherPlayerSurface(engine: engine)
                     .ignoresSafeArea()
+                    // Fout tijdens het kijken: ook dan naar VLC
+                    .onReceive(engine.$state) { state in
+                        if case .error(let message) = state { fail(message) }
+                    }
                 MHPlayerControls(engine: engine, clock: engine.clock, title: title,
                                  subtitles: subtitles, choice: choice, onChoose: choose,
                                  info: info, wanted: wantedLanguage, delay: $delay,
@@ -134,12 +142,40 @@ struct AetherEnginePlayerView: View {
                                      if engine.duration > 60 { remaining = engine.duration - engine.clock.currentTime }
                                  }, onClose: close)
             } else if let failure {
-                Text(failure).foregroundStyle(.white).padding(40)
+                VStack(spacing: 30) {
+                    Text(failure)
+                    if vlcMissing { Text(tr("VLC is not installed on this device.")) }
+                    if let stopped = PlaybackProgress.position(for: progressKey) {
+                        Text("\(tr("You stopped at")) \(Int(stopped) / 60):\(String(format: "%02d", Int(stopped) % 60))")
+                    }
+                    Button(tr("Open in VLC")) { openInVLC() }
+                    Button(tr("Klaar")) { dismiss() }
+                }
+                .foregroundStyle(.white)
+                .padding(40)
             } else {
                 ProgressView("Stream laden...")
                     .tint(.white)
                     .foregroundColor(.white)
             }
+
+            // Beeldondertitels (PGS), geplaatst zoals in het bestand
+            GeometryReader { geo in
+                ForEach(subtitleImages.indices, id: \.self) { i in
+                    let image = subtitleImages[i]
+                    let canvas = image.canvasSize
+                    let height = canvas.width > 0 ? geo.size.width * canvas.height / canvas.width : geo.size.height
+                    let top = (geo.size.height - height) / 2
+                    Image(decorative: image.cgImage, scale: 1)
+                        .resizable()
+                        .frame(width: image.position.width * geo.size.width,
+                               height: image.position.height * height)
+                        .position(x: image.position.midX * geo.size.width,
+                                  y: top + image.position.midY * height)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             // Ondertitel-overlay met live stijlinstellingen
             if !currentSubtitleText.isEmpty {
@@ -215,11 +251,11 @@ struct AetherEnginePlayerView: View {
         do {
             let newEngine = try AetherEngine()
             engine = newEngine
-            try await newEngine.load(url: url)
+            var options = LoadOptions()
+            if losslessAudio { options.audioBridgeMode = .lossless }
+            try await newEngine.load(url: url, startPosition: PlaybackProgress.position(for: progressKey),
+                                     options: options)
             newEngine.play()
-            if let position = PlaybackProgress.position(for: progressKey) {
-                await newEngine.seek(to: position)
-            }
             try await Task.sleep(for: .seconds(1.5))
             withAnimation(.easeOut(duration: 0.4)) { showIntro = false }
             while !Task.isCancelled {
@@ -228,16 +264,38 @@ struct AetherEnginePlayerView: View {
             }
         } catch is CancellationError {
         } catch {
-            engine?.stop()
-            engine = nil
-            failure = "Afspelen mislukt: \(error.localizedDescription)"
+            fail(error.localizedDescription)
         }
+    }
+
+    private func fail(_ message: String) {
+        guard failure == nil else { return }
+        saveProgress()
+        engine?.stop()
+        engine = nil
+        currentSubtitleText = ""
+        subtitleImages = []
+        failure = "Afspelen mislukt: \(message)"
+        openInVLC()
+    }
+
+    private func openInVLC() {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        func encode(_ text: String) -> String {
+            text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        }
+        var link = "vlc-x-callback://x-callback-url/stream?url=" + encode(url.absoluteString)
+        if choice.hasPrefix("ext:http") { link += "&sub=" + encode(String(choice.dropFirst(4))) }
+        guard let target = URL(string: link) else { return }
+        openURL(target) { accepted in vlcMissing = !accepted }
     }
 
     private func choose(_ value: String) {
         choice = value
         currentSubtitleText = ""
         subtitleCues = []
+        subtitleImages = []
         engine?.clearSubtitle()
         if value.hasPrefix("ext:os:") {
             Task {
@@ -257,8 +315,12 @@ struct AetherEnginePlayerView: View {
             currentSubtitleText = subtitleCues.first { seconds >= $0.start && seconds <= $0.end }?.text ?? ""
             return
         }
-        // Ondertitels uit het videobestand zelf (alleen tekst, geen plaatjes)
+        // Ondertitels uit het videobestand zelf: tekst en beeld
         let cues = engine?.subtitleCues.filter { seconds >= $0.startTime && seconds <= $0.endTime } ?? []
+        subtitleImages = cues.compactMap { cue -> SubtitleImage? in
+            if case .image(let image) = cue.body { return image }
+            return nil
+        }
         currentSubtitleText = cues.compactMap { cue -> String? in
             switch cue.body {
             case .text(let text): return text
