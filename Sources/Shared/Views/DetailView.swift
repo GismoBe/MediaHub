@@ -162,11 +162,8 @@ struct MediaDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     ZStack(alignment: .bottomLeading) {
-                        AsyncImage(url: URL(string: cleanBackdrop ?? current.background ?? current.poster ?? "")) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Color(hex: "#111820")
-                        }
+                        MHMovingBackdrop(imdbId: current.id, type: current.type,
+                                         fallback: cleanBackdrop ?? current.background ?? current.poster ?? "")
                         .frame(maxWidth: .infinity)
                         .frame(height: heroHeight)
                         .clipped()
@@ -948,6 +945,70 @@ struct MHSectionTitle: View {
                     .font(.system(size: size * 0.75, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
             }
+        }
+    }
+}
+
+/// Achtergrondfoto die na 2 seconden langzaam zoomt en wisselt tussen TMDB-beelden.
+struct MHMovingBackdrop: View {
+    let imdbId: String
+    let type: String
+    let fallback: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var picture: UIImage?
+    @State private var step = 0
+    @State private var zoomed = false
+
+    var body: some View {
+        Color(hex: "#111820")
+            .overlay {
+                AsyncImage(url: URL(string: fallback)) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+            .overlay {
+                if let picture {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFill()
+                        .scaleEffect(zoomed ? 1.12 : 1.0)
+                        .id(step)
+                        .transition(.opacity)
+                }
+            }
+            .clipped()
+            .task(id: imdbId) { await play() }
+    }
+
+    private func load(_ link: String) async -> UIImage? {
+        guard let url = URL(string: link),
+              let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return UIImage(data: data)
+    }
+
+    private func play() async {
+        picture = nil
+        guard !reduceMotion else { return }
+        var links = await TMDBService.fetchBackdrops(imdbId: imdbId, type: type)
+        if links.isEmpty { links = [fallback] }
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        var index = 0
+        while !Task.isCancelled {
+            if let next = await load(links[index % links.count]) {
+                withAnimation(.easeInOut(duration: 1.2)) {
+                    zoomed = false
+                    picture = next
+                    step += 1
+                }
+                // Even wachten zodat de nieuwe foto er staat voor de zoom begint
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                withAnimation(.linear(duration: 8)) { zoomed = true }
+            }
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            index += 1
         }
     }
 }
