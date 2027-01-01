@@ -94,6 +94,7 @@ struct AetherEnginePlayerView: View {
     var info = ""
     var progressKey = ""
     var onNext: (() -> Void)? = nil
+    var onZap: ((Int) -> Void)? = nil   // live tv: +1 volgende, -1 vorige
 
     @State private var remaining = Double.infinity
     @State private var nextCancelled = false
@@ -140,7 +141,7 @@ struct AetherEnginePlayerView: View {
                                  onTime: {
                                      showSubtitle(at: $0 - delay)
                                      if engine.duration > 60 { remaining = engine.duration - engine.clock.currentTime }
-                                 }, onClose: close)
+                                 }, onClose: close, onZap: onZap)
             } else if let failure {
                 VStack(spacing: 30) {
                     Text(failure)
@@ -475,6 +476,7 @@ private struct MHPlayerControls: View {
     @Binding var delay: Double
     let onTime: (Double) -> Void
     let onClose: () -> Void
+    var onZap: ((Int) -> Void)? = nil
 
     @State private var visible = true
     @State private var showAudio = false
@@ -495,9 +497,10 @@ private struct MHPlayerControls: View {
             #if os(tvOS)
             .onMoveCommand { direction in
                 switch direction {
-                case .left: skip(-10)
-                case .right: skip(10)
-                case .down, .up: showAudio = true; wake()
+                case .left: if onZap == nil { skip(-10) } else { showAudio = true; wake() }
+                case .right: if onZap == nil { skip(10) } else { showAudio = true; wake() }
+                case .down: if let onZap { onZap(1) } else { showAudio = true; wake() }
+                case .up: if let onZap { onZap(-1) } else { showAudio = true; wake() }
                 default: wake()
                 }
             }
