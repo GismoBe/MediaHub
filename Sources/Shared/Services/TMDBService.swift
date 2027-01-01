@@ -36,6 +36,22 @@ enum TMDBService {
         return d?["overview"] as? String ?? ""
     }
 
+    /// Maximaal 6 achtergrondfoto's zonder tekst.
+    static func fetchBackdrops(imdbId: String, type: String) async -> [String] {
+        let series = type == "series"
+        let base = "https://api.themoviedb.org/3/"
+        var number = imdbId.hasPrefix("tmdb:") ? Int(imdbId.dropFirst(5)) : nil
+        if number == nil, imdbId.hasPrefix("tt") {
+            let found = await MediaServerService.json("\(base)find/\(imdbId)?external_source=imdb_id&api_key=\(apiKey)") as? [String: Any]
+            let list = found?[series ? "tv_results" : "movie_results"] as? [[String: Any]]
+            number = list?.first?["id"] as? Int
+        }
+        guard let number else { return [] }
+        let d = await MediaServerService.json("\(base)\(series ? "tv" : "movie")/\(number)/images?include_image_language=null&api_key=\(apiKey)") as? [String: Any]
+        let list = d?["backdrops"] as? [[String: Any]] ?? []
+        return list.prefix(6).compactMap { ($0["file_path"] as? String).map { "https://image.tmdb.org/t/p/original\($0)" } }
+    }
+
     /// YouTube-sleutel van de trailer (Nederlands of Engels), leeg als er geen is.
     static func fetchTrailer(imdbId: String, type: String) async -> String {
         guard imdbId.hasPrefix("tt") else { return "" }
