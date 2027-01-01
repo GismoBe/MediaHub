@@ -10,6 +10,10 @@ func tr(_ text: String) -> String {
 private let mhTranslations: [String: (en: String, nl: String)] = {
     let table = """
     Home|Home
+    Open in VLC|Open in VLC
+    VLC is not installed on this device.|VLC is niet geïnstalleerd op dit apparaat.
+    You stopped at|Je was gestopt op
+    Lossless audio|Lossless geluid
     Resume|Hervatten
     Watched films and episodes are sent to Trakt.|Bekeken films en afleveringen worden naar Trakt gestuurd.
     Watched films and episodes are sent to Simkl.|Bekeken films en afleveringen worden naar Simkl gestuurd.
