@@ -110,7 +110,7 @@ struct LiveProgram: Identifiable {
     func archiveURL(_ ch: LiveChannel, _ p: LiveProgram) -> URL? {
         let t = p.serverStart
         guard t.count >= 16, let id = ch.streamID else { return nil }
-        let stamp = t.prefix(10) + ":" + t.dropFirst(11).prefix(2) + "-" + t.dropFirst(14).prefix(2)
+        let stamp = "\(t.prefix(10)):\(t.dropFirst(11).prefix(2))-\(t.dropFirst(14).prefix(2))"
         let minutes = Int((p.end.timeIntervalSince(p.start) / 60).rounded(.up))
         // live/<gebruiker>/<wachtwoord>/<id>.m3u8 -> timeshift/<gebruiker>/<wachtwoord>/<duur>/<start>/<id>.ts
         var base = ch.url
@@ -398,7 +398,6 @@ struct LiveTVView: View {
             Text(p?.title ?? "Geen informatie").font(.title3).bold().lineLimit(1)
             Text(p?.time ?? " ").font(.caption)
             Text(p?.info ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(3)
-        }
           }
         }
         .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
