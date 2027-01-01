@@ -16,6 +16,26 @@ enum TMDBService {
         return saved.isEmpty ? "b917ded78406cd200e0ddfb67c80daa6" : saved
     }
 
+    /// Taal voor TMDB-teksten, volgens de taalkeuze in Instellingen.
+    static var language: String {
+        UserDefaults.standard.string(forKey: "appLanguage") == "en" ? "en-US" : "nl-NL"
+    }
+
+    /// Beschrijving in de gekozen taal, leeg als TMDB er geen heeft.
+    static func fetchOverview(imdbId: String, type: String) async -> String {
+        let series = type == "series"
+        let base = "https://api.themoviedb.org/3/"
+        var number = imdbId.hasPrefix("tmdb:") ? Int(imdbId.dropFirst(5)) : nil
+        if number == nil, imdbId.hasPrefix("tt") {
+            let found = await MediaServerService.json("\(base)find/\(imdbId)?external_source=imdb_id&api_key=\(apiKey)") as? [String: Any]
+            let list = found?[series ? "tv_results" : "movie_results"] as? [[String: Any]]
+            number = list?.first?["id"] as? Int
+        }
+        guard let number else { return "" }
+        let d = await MediaServerService.json("\(base)\(series ? "tv" : "movie")/\(number)?language=\(language)&api_key=\(apiKey)") as? [String: Any]
+        return d?["overview"] as? String ?? ""
+    }
+
     /// YouTube-sleutel van de trailer (Nederlands of Engels), leeg als er geen is.
     static func fetchTrailer(imdbId: String, type: String) async -> String {
         guard imdbId.hasPrefix("tt") else { return "" }

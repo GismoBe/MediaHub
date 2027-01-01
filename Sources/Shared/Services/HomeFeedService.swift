@@ -14,17 +14,26 @@ enum HomeFeedService {
         let release_date: String?
         let first_air_date: String?
         let vote_average: Double?
+        let genre_ids: [Int]?
     }
     private struct Find: Decodable {
         let movie_results: [Movie]
         let tv_results: [Movie]
     }
+    private static let genreNames: [Int: String] = [
+        28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary",
+        18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+        9648: "Mystery", 10749: "Romance", 878: "Sci-Fi", 53: "Thriller", 10752: "War", 37: "Western",
+        10759: "Action", 10765: "Sci-Fi"
+    ]
+
     private struct External: Decodable { let imdb_id: String? }
 
     private static func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async -> T? {
         var parts = URLComponents(string: "https://api.themoviedb.org/3/" + path)
         var all = query
         all["api_key"] = TMDBService.apiKey
+        all["language"] = TMDBService.language
         parts?.queryItems = all.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts?.url,
               let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
@@ -52,7 +61,7 @@ enum HomeFeedService {
             description: m.overview,
             releaseInfo: String(date.prefix(4)),
             imdbRating: score > 0 ? String(format: "%.1f", score) : nil,
-            genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil
+            genres: m.genre_ids?.compactMap { genreNames[$0] }, runtime: nil, cast: nil, videos: nil, trailers: nil
         )
     }
 
