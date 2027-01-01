@@ -220,6 +220,8 @@ private let mhTranslations: [String: (en: String, nl: String)] = {
     Language|Taal
     Automatic default profile|Automatisch standaard profiel
     Skip this screen when opening the app.|Sla dit scherm over bij het openen van de app.
+    Verify|Verifiëren
+    Verifying...|Bezig met verifiëren...
     """
     var result: [String: (en: String, nl: String)] = [:]
     for line in table.split(separator: "\n") {
