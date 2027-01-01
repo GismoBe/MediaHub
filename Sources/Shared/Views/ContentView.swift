@@ -65,6 +65,7 @@ struct ContentView: View {
                     menuButton(1, "Search", "magnifyingglass")
                     menuButton(2, "Discover", "safari")
                     menuButton(3, "My List", "bookmark")
+                    menuButton(6, "Live TV", "tv")
                     menuButton(4, "Settings", "gearshape")
                     Spacer()
                     Button { tab = 5 } label: {
@@ -84,6 +85,7 @@ struct ContentView: View {
                     case 3: MyListView(cinemeta: cinemeta)
                     case 4: SettingsView()
                     case 5: SwitchProfileView()
+                    case 6: LiveTVView()
                     default: DiscoverView(cinemeta: cinemeta)
                     }
                 }
