@@ -11,6 +11,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
     case royal = "Paars"
     case cinema = "Bioscoop"
     case black = "Zwart"
+    case nebula = "Nebula"
+    case lava = "Lava"
+    case titanium = "Titanium"
+    case rose = "Rosé"
+    case neon = "Neon"
 
     var id: String { rawValue }
 
@@ -26,6 +31,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .royal: return Color(red: 20/255, green: 10/255, blue: 40/255)
         case .cinema: return Color(red: 18/255, green: 6/255, blue: 8/255)
         case .black: return Color(red: 0/255, green: 0/255, blue: 0/255)
+        case .nebula: return Color(hex: "#12082A")
+        case .lava: return Color(hex: "#170705")
+        case .titanium: return Color(hex: "#101216")
+        case .rose: return Color(hex: "#1C0F14")
+        case .neon: return Color(hex: "#05070F")
         }
     }
 
@@ -42,6 +52,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .royal:     return [c("#3B1C71"), c("#10081F")]
         case .cinema:    return [c("#3D0A10"), c("#0C0405")]
         case .black:     return [c("#000000"), c("#000000")]
+        case .nebula: return [c("#4C1D95"), c("#1E1B4B"), c("#070616")]
+        case .lava: return [c("#7C2D12"), c("#3B0A0A"), c("#0C0403")]
+        case .titanium: return [c("#3A404B"), c("#181B21"), c("#0A0B0E")]
+        case .rose: return [c("#6B2D45"), c("#2A141E"), c("#100A0D")]
+        case .neon: return [c("#0E2A47"), c("#1A0B2E"), c("#030409")]
         }
     }
 
@@ -61,6 +76,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .royal: return Color(red: 40/255, green: 24/255, blue: 66/255)
         case .cinema: return Color(red: 38/255, green: 18/255, blue: 20/255)
         case .black: return Color(red: 20/255, green: 20/255, blue: 20/255)
+        case .nebula: return Color(hex: "#261850")
+        case .lava: return Color(hex: "#33150F")
+        case .titanium: return Color(hex: "#22262E")
+        case .rose: return Color(hex: "#34202A")
+        case .neon: return Color(hex: "#121A30")
         }
     }
 
@@ -76,6 +96,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .royal: return Color(red: 192/255, green: 132/255, blue: 252/255)
         case .cinema: return Color(red: 248/255, green: 113/255, blue: 113/255)
         case .black: return Color(red: 255/255, green: 255/255, blue: 255/255)
+        case .nebula: return Color(hex: "#A78BFA")
+        case .lava: return Color(hex: "#FF6B35")
+        case .titanium: return Color(hex: "#CBD5E1")
+        case .rose: return Color(hex: "#F9A8B8")
+        case .neon: return Color(hex: "#22F5E0")
         }
     }
 }
