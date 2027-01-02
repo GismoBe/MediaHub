@@ -19,6 +19,9 @@ struct LiveProgram: Identifiable {
 }
 
 @MainActor final class LiveTVModel: ObservableObject {
+    static let shared = LiveTVModel()
+    @Published var stamp = Date()        // verandert wanneer de gids opnieuw moet laden
+    var lastLoad = Date.distantPast
     @Published var groups: [String] = []
     @Published var channels: [LiveChannel] = []
     @Published var epg: [String: [LiveProgram]] = [:]
@@ -38,7 +41,7 @@ struct LiveProgram: Identifiable {
     private func text(_ v: Any?) -> String { v.map { "\($0)" } ?? "" }
 
     func load(mode: String, address: String, user: String, pass: String) async {
-        message = "Zenders laden…"; channels = []; groups = []; epg = [:]; api = nil
+        message = "Zenders laden…"; api = nil
         var base = address.trimmingCharacters(in: .whitespaces)
         if !base.contains("://") { base = "http://" + base }
         do {
@@ -65,10 +68,13 @@ struct LiveProgram: Identifiable {
             var seen = Set<String>()
             groups = channels.map(\.group).filter { seen.insert($0).inserted }
             message = channels.isEmpty ? "Geen zenders gevonden. Controleer je gegevens." : ""
+            lastLoad = Date(); refreshGuide()
         } catch {
             message = "Laden mislukt. Controleer adres en inloggegevens."
         }
     }
+
+    func refreshGuide() { epg = [:]; stamp = Date() }
 
     private func parse(_ m3u: String) -> [LiveChannel] {
         func attr(_ key: String, _ line: String) -> String {
@@ -103,7 +109,16 @@ struct LiveProgram: Identifiable {
             guard start > oldest, end < Date() else { return nil }
             return LiveProgram(title: decode(x["title"]), info: "", start: start, end: end, serverStart: text(x["start"]))
         }
-        return past.sorted { $0.start > $1.start }
+        var merged: [LiveProgram] = []
+        for p in past.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, last.title == p.title, abs(p.start.timeIntervalSince(last.end)) <= 60,
+               p.end.timeIntervalSince(last.start) <= 4 * 3600 {
+                merged[merged.count - 1].end = p.end
+            } else {
+                merged.append(p)
+            }
+        }
+        return merged.reversed()
     }
 
     /// Xtream verwacht de begintijd in de tijdzone van de server: "jjjj-mm-dd:uu-mm".
@@ -146,7 +161,30 @@ private struct ArchiveView: View {
     let model: LiveTVModel
     let channel: LiveChannel
     @State private var programs: [LiveProgram]?
-    @State private var playing: LiveProgram?
+    @State private var playing: ArchiveItem?
+
+    private var days: [Date] {
+        Set((programs ?? []).map { Calendar.current.startOfDay(for: $0.start) }).sorted(by: >)
+    }
+    private func dayName(_ d: Date) -> String {
+        if Calendar.current.isDateInToday(d) { return "Vandaag" }
+        if Calendar.current.isDateInYesterday(d) { return "Gisteren" }
+        return d.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "nl_NL"))).capitalized
+    }
+
+    /// Eerst HLS proberen (speelt in de eigen speler), anders de gewone .ts-link.
+    private func play(_ p: LiveProgram) async {
+        guard let ts = model.archiveURL(channel, p) else { return }
+        let hls = ts.deletingPathExtension().appendingPathExtension("m3u8")
+        var url = ts
+        if let (bytes, _) = try? await URLSession.shared.bytes(from: hls) {
+            var first = ""
+            do { for try await line in bytes.lines { first = line; break } } catch {}
+            bytes.task.cancel()
+            if first.hasPrefix("#EXTM3U") { url = hls }
+        }
+        playing = ArchiveItem(url: url, title: p.title)
+    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -155,15 +193,20 @@ private struct ArchiveView: View {
                 if programs.isEmpty { Text("Niets beschikbaar om terug te kijken.") }
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        ForEach(programs) { p in
-                            Button { playing = p } label: {
-                                HStack {
-                                    Text(p.title).lineLimit(1)
-                                    Spacer()
-                                    Text(p.start.formatted(.dateTime.weekday().day().month()) + "  " + p.time).font(.caption)
+                        ForEach(days, id: \.self) { day in
+                            Text(dayName(day)).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 20)
+                            ForEach(programs.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }) { p in
+                                Button { Task { await play(p) } } label: {
+                                    HStack(spacing: 30) {
+                                        Text(p.time).monospacedDigit().frame(width: 260, alignment: .leading)
+                                        Text(p.title).lineLimit(1)
+                                        Spacer()
+                                        Text("\(Int(p.end.timeIntervalSince(p.start) / 60)) min").foregroundStyle(.secondary)
+                                    }
+                                    .font(.caption)
                                 }
+                                .buttonStyle(LiveRowStyle())
                             }
-                            .buttonStyle(LiveRowStyle())
                         }
                     }.padding(30)
                 }
@@ -174,14 +217,13 @@ private struct ArchiveView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(MHBackground())
         .task { programs = await model.archive(channel) }
-        .fullScreenCover(item: $playing) { p in
-            if let url = model.archiveURL(channel, p) {
-                AetherEnginePlayerView(url: url, title: p.title)
-            } else {
-                Text("Deze uitzending kan niet worden afgespeeld.")
-            }
-        }
+        .fullScreenCover(item: $playing) { AetherEnginePlayerView(url: $0.url, title: $0.title) }
     }
+}
+
+private struct ArchiveItem: Identifiable {
+    let url: URL, title: String
+    var id: URL { url }
 }
 
 private struct LivePlayer: View {
@@ -246,7 +288,8 @@ private struct LiveRowStyle: ButtonStyle {
 }
 
 struct LiveTVView: View {
-    @StateObject private var model = LiveTVModel()
+    @ObservedObject private var model = LiveTVModel.shared
+    @AppStorage("live_refresh") private var refreshHours = 6
     @AppStorage("live_mode") private var mode = "xtream"
     @AppStorage("live_address") private var address = ""
     @AppStorage("live_user") private var user = ""
@@ -295,7 +338,20 @@ struct LiveTVView: View {
             if setup { form } else { browser }
         }
         .onAppear { if address.isEmpty || (mode == "xtream" && (user.isEmpty || pass.isEmpty)) { setup = true } }
-        .task { if !address.isEmpty && model.channels.isEmpty { await reload() } }
+        .task {
+            if group.isEmpty { group = visibleGroups.first ?? "" }
+            while !Task.isCancelled {
+                if !setup && !address.isEmpty && playing == nil && lookback == nil {
+                    let age = Date().timeIntervalSince(model.lastLoad)
+                    if model.channels.isEmpty || (refreshHours > 0 && age > Double(refreshHours) * 3600) {
+                        await reload()
+                    } else if Date().timeIntervalSince(model.stamp) > 1800 {
+                        model.refreshGuide()
+                    }
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .fullScreenCover(isPresented: $editGroups, onDismiss: {
             if hiddenSet.contains(group) { group = visibleGroups.first ?? favoritesGroup }
         }) {
@@ -318,7 +374,7 @@ struct LiveTVView: View {
 
     private func reload() async {
         await model.load(mode: mode, address: address, user: user, pass: pass)
-        group = visibleGroups.first ?? favoritesGroup
+        if !([recentGroup, favoritesGroup] + visibleGroups).contains(group) { group = visibleGroups.first ?? favoritesGroup }
     }
 
     private var form: some View {
@@ -330,9 +386,13 @@ struct LiveTVView: View {
                 TextField("Gebruikersnaam", text: $user)
                 SecureField("Wachtwoord", text: $pass)
             }
-            Button("Opslaan en laden") { setup = false; Task { await reload() } }.disabled(address.isEmpty || (mode == "xtream" && (user.isEmpty || pass.isEmpty)))
+            Button("Opslaan en laden") { setup = false; model.channels = []; model.groups = []; Task { await reload() } }.disabled(address.isEmpty || (mode == "xtream" && (user.isEmpty || pass.isEmpty)))
         }
         .frame(width: 900)
+    }
+
+    private var refreshName: String {
+        switch refreshHours { case 0: return "bij app-start"; case 24: return "elke dag"; default: return "elke \(refreshHours) uur" }
     }
 
     private var browser: some View {
@@ -342,6 +402,13 @@ struct LiveTVView: View {
                     Button { guide.toggle() } label: { Label(guide ? "Zenderlijst" : "Tv-gids", systemImage: "calendar").frame(maxWidth: .infinity, alignment: .leading) }
                         .buttonStyle(LiveRowStyle())
                     Button { editGroups = true } label: { Label("Categorieën", systemImage: "eye.slash").frame(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(LiveRowStyle())
+                    Button { Task { await reload() } } label: { Label("Nu vernieuwen", systemImage: "arrow.clockwise").frame(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(LiveRowStyle())
+                    Button {
+                        let options = [0, 6, 12, 24]
+                        refreshHours = options[((options.firstIndex(of: refreshHours) ?? 0) + 1) % options.count]
+                    } label: { Label("Auto: \(refreshName)", systemImage: "timer").frame(maxWidth: .infinity, alignment: .leading) }
                         .buttonStyle(LiveRowStyle())
                     Button { setup = true } label: { Label("Bron wijzigen", systemImage: "gearshape").frame(maxWidth: .infinity, alignment: .leading) }
                         .buttonStyle(LiveRowStyle())
@@ -360,7 +427,7 @@ struct LiveTVView: View {
                 if group == favoritesGroup && query.isEmpty && shown.isEmpty {
                     Text("Houd een zender ingedrukt om hem als favoriet te bewaren.").foregroundStyle(.secondary)
                 }
-                if guide { preview }
+                preview
                 ScrollView {
                     LazyVStack(spacing: 10) {
                         ForEach(shown) { ch in
@@ -371,7 +438,7 @@ struct LiveTVView: View {
                                     if ch.archiveDays > 0 { Button("Terugkijken") { lookback = ch } }
                                     Button(favoriteSet.contains(key(ch)) ? "Verwijder uit favorieten" : "Voeg toe aan favorieten") { toggleFavorite(ch) }
                                 }
-                                .task { await model.loadEPG(ch) }
+                                .task(id: model.stamp) { await model.loadEPG(ch) }
                         }
                     }.padding(12)
                 }
