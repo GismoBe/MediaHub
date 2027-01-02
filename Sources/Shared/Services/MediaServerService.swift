@@ -128,6 +128,7 @@ enum MediaServerService {
     static func fetchOwnServerStreams(title: String, season: Int?, episode: Int?,
                                       store: StreamingSourcesStore) async -> [FetchedStream] {
         var results: [FetchedStream] = []
+        async let iptv = iptvStreams(title: title, season: season, episode: episode)
         let plex = clean(store.plexURL)
         if !plex.isEmpty { results += await plexStreams(server: plex, title: title, season: season, episode: episode) }
         let jellyfin = clean(store.jellyfinURL)
@@ -138,6 +139,87 @@ enum MediaServerService {
             results.append(stream(id: "webdav_" + title, provider: "WebDAV", name: title + ".mkv",
                                   url: "\(webdav)/\(file).mkv", bytes: nil))
         }
+        results += await iptv
         return results
+    }
+}
+
+// MARK: IPTV films en series (Xtream VOD)
+
+private actor XtreamCache {
+    static let shared = XtreamCache()
+    private var store: [String: (Date, Data)] = [:]
+
+    func data(_ url: URL) async -> Data? {
+        if let hit = store[url.absoluteString], Date().timeIntervalSince(hit.0) < 3600 { return hit.1 }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        store[url.absoluteString] = (Date(), data)
+        return data
+    }
+}
+
+extension MediaServerService {
+    /// "NL| Titel (2023) [4K]" wordt "titel".
+    private static func plainTitle(_ name: String) -> String {
+        var t = name
+        for pattern in ["^\\s*[A-Z0-9+]{2,5}\\s*(\\||:| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
+                        "\\b(4K|UHD|FHD|HD|2160p|1080p|720p)\\b", "( -)?\\s+(19|20)\\d\\d\\s*$"] {
+            t = t.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        return t.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    static func iptvStreams(title: String, season: Int?, episode: Int?, id picked: String? = nil) async -> [FetchedStream] {
+        let d = UserDefaults.standard
+        guard (d.string(forKey: "live_mode") ?? "xtream") == "xtream" else { return [] }
+        var base = (d.string(forKey: "live_address") ?? "").trimmingCharacters(in: .whitespaces)
+        let user = d.string(forKey: "live_user") ?? "", pass = d.string(forKey: "live_pass") ?? ""
+        guard !base.isEmpty, !user.isEmpty, !pass.isEmpty else { return [] }
+        if !base.contains("://") { base = "http://" + base }
+        while base.hasSuffix("/") { base.removeLast() }
+
+        func call(_ action: String, _ extra: [URLQueryItem] = []) async -> Any? {
+            guard var c = URLComponents(string: base + "/player_api.php") else { return nil }
+            c.queryItems = [.init(name: "username", value: user), .init(name: "password", value: pass),
+                            .init(name: "action", value: action)] + extra
+            guard let url = c.url, let data = await XtreamCache.shared.data(url) else { return nil }
+            return try? JSONSerialization.jsonObject(with: data)
+        }
+        func text(_ v: Any?) -> String { v.map { "\($0)" } ?? "" }
+        func link(_ kind: String, _ id: String, _ ext: String) -> String {
+            let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+            let u = user.addingPercentEncoding(withAllowedCharacters: allowed) ?? user
+            let p = pass.addingPercentEncoding(withAllowedCharacters: allowed) ?? pass
+            return "\(base)/\(kind)/\(u)/\(p)/\(id).\(ext.isEmpty ? "mp4" : ext)"
+        }
+
+        let wanted = plainTitle(title)
+        guard picked != nil || !wanted.isEmpty else { return [] }
+        let all = await call(season == nil ? "get_vod_streams" : "get_series") as? [[String: Any]] ?? []
+        let hits = all.filter {
+            if let picked { return text($0[season == nil ? "stream_id" : "series_id"]) == picked }
+            return plainTitle(text($0["name"])) == wanted
+        }.prefix(5)
+
+        var out: [FetchedStream] = []
+        for hit in hits {
+            let name = text(hit["name"])
+            if let season, let episode {
+                let id = text(hit["series_id"])
+                let info = await call("get_series_info", [.init(name: "series_id", value: id)]) as? [String: Any]
+                let list = (info?["episodes"] as? [String: Any])?[String(season)] as? [[String: Any]] ?? []
+                guard let ep = list.first(where: { Int(text($0["episode_num"])) == episode }) else { continue }
+                let eid = text(ep["id"])
+                out.append(stream(id: "iptv_s" + eid, provider: "IPTV", name: "\(name) S\(season)E\(episode)",
+                                  url: link("series", eid, text(ep["container_extension"])), bytes: nil))
+            } else {
+                let id = text(hit["stream_id"])
+                out.append(stream(id: "iptv_m" + id, provider: "IPTV", name: name,
+                                  url: link("movie", id, text(hit["container_extension"])), bytes: nil))
+            }
+        }
+        return out
     }
 }
