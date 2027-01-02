@@ -208,7 +208,7 @@ private struct ArchiveView: View {
                                 .buttonStyle(LiveRowStyle())
                             }
                         }
-                    }.padding(30)
+                    }.padding(20)
                 }
             } else {
                 ProgressView()
@@ -435,7 +435,7 @@ private struct LiveChannelsView: View {
                     }
                 }.padding(12)
             }
-            .frame(width: 440).focusSection()
+            .frame(width: 340).focusSection()
 
             VStack(alignment: .leading, spacing: 16) {
                 if !model.message.isEmpty { Text(model.message).foregroundStyle(.secondary) }
@@ -580,6 +580,8 @@ struct LiveTVView: View {
 
 struct IPTVEntry: Identifiable, Codable, Hashable {
     let id: String, name: String, poster: String?
+    var rating: Double? = nil
+    var added: Double? = nil
 }
 
 /// Verder kijken en favorieten van IPTV, los van Home.
@@ -653,6 +655,36 @@ private func iptvList2(_ seriesID: String) async -> [String: Any] {
     return json["episodes"] as? [String: Any] ?? [:]
 }
 
+private struct IPTVInfo {
+    var title = "", year = "", overview = "", backdrop = "", score = ""
+}
+
+private func iptvKey(_ s: String) -> String {
+    s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+}
+
+/// Nederlandse info en achtergrond van TMDB, alleen bij een exacte titel.
+@MainActor private func iptvInfo(_ e: IPTVEntry, series: Bool) async -> IPTVInfo {
+    let title = iptvTitle(e.name)
+    var info = IPTVInfo(title: title)
+    let q = title.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+    let url = "https://api.themoviedb.org/3/search/\(series ? "tv" : "movie")?query=\(q)&language=\(TMDBService.language)&api_key=\(TMDBService.apiKey)"
+    let json = await MediaServerService.json(url) as? [String: Any]
+    let list = json?["results"] as? [[String: Any]] ?? []
+    let year = e.name.range(of: "(19|20)\\d\\d(?=\\)?\\s*$)", options: .regularExpression).map { String(e.name[$0]) }
+    let exact = list.filter { r in
+        ["name", "title", "original_name", "original_title"].contains { iptvKey(r[$0] as? String ?? "") == iptvKey(title) }
+    }
+    let date: ([String: Any]) -> String = { ($0[series ? "first_air_date" : "release_date"] as? String) ?? "" }
+    guard let hit = exact.first(where: { year != nil && date($0).hasPrefix(year ?? "") }) ?? exact.first else { return info }
+    info.title = hit[series ? "name" : "title"] as? String ?? title
+    info.year = String(date(hit).prefix(4))
+    info.overview = hit["overview"] as? String ?? ""
+    if let path = hit["backdrop_path"] as? String { info.backdrop = "https://image.tmdb.org/t/p/original" + path }
+    if let v = hit["vote_average"] as? Double, v > 0 { info.score = String(format: "TMDB %.1f", v) }
+    return info
+}
+
 private struct IPTVLibraryView: View {
     let series: Bool
     @ObservedObject var cinemeta: CinemetaService
@@ -661,9 +693,13 @@ private struct IPTVLibraryView: View {
     @State private var items: [IPTVEntry] = []
     @State private var loading = true
     @State private var query = ""
+    @State private var sort = "added"
+    @State private var featured: IPTVEntry?
+    @State private var info = IPTVInfo()
 
     private var special: [(id: String, name: String)] {
-        [("_recent", "▶ Verder kijken"), ("_fav", "♥ Favorieten")]
+        [("_recent", "▶ Verder kijken"), ("_fav", "♥ Favorieten"), ("_new", "✦ Recent toegevoegd"),
+         ("_trend", "🔥 Trending"), ("_all", series ? "▦ Alle series" : "▦ Alle films")]
     }
 
     var body: some View {
@@ -678,19 +714,38 @@ private struct IPTVLibraryView: View {
                     }
                 }.padding(12)
             }
-            .frame(width: 440).focusSection()
+            .frame(width: 340).focusSection()
 
-            VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 TextField(series ? "Serie zoeken" : "Film zoeken", text: $query)
-                ScrollView {
-                    if loading { ProgressView() }
-                    else if items.isEmpty {
-                        Text(selected == "_fav" && query.isEmpty ? "Houd een cover ingedrukt om hem als favoriet te bewaren." : "Niets gevonden.")
-                            .foregroundStyle(.secondary)
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 290, maximum: 290), spacing: 44)], spacing: 60) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(info.title).font(.title.weight(.heavy)).lineLimit(2)
+                    Text([info.year, info.score].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption.bold())
+                    Text(info.overview).font(.caption).lineLimit(3)
+                }
+                .frame(maxWidth: 900, maxHeight: .infinity, alignment: .bottomLeading)
+                .shadow(color: .black, radius: 6)
+
+                HStack {
+                    Text((special + categories).first { $0.id == selected }?.name ?? "").font(.headline)
+                    Spacer()
+                    Menu {
+                        Picker("Sorteren", selection: $sort) {
+                            Text("Datum toegevoegd").tag("added")
+                            Text("Naam").tag("name")
+                            Text("Score").tag("rating")
+                        }
+                    } label: { Label("Sorteren", systemImage: "line.3.horizontal.decrease") }
+                }
+                .focusSection()
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 30) {
+                        if loading { ProgressView() }
+                        else if items.isEmpty { Text("Niets gevonden.").foregroundStyle(.secondary) }
                         ForEach(items) { e in
-                            IPTVPoster(entry: e, series: series, cinemeta: cinemeta)
+                            IPTVPoster(entry: e, series: series, cinemeta: cinemeta) { featured = e }
                                 .contextMenu {
                                     Button(IPTVStore.list("fav", series: series).contains { $0.id == e.id }
                                            ? "Verwijder uit favorieten" : "Voeg toe aan favorieten") {
@@ -705,20 +760,41 @@ private struct IPTVLibraryView: View {
                                     }
                                 }
                         }
-                    }.padding(30)
+                    }
+                    .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 40)
                 }
+                .frame(height: 370)
+                .id("\(selected)|\(sort)|\(query)")
+                .focusSection()
             }
             .focusSection()
         }
         .padding(.horizontal, 40)
+        .background {
+            ZStack {
+                AsyncImage(url: URL(string: info.backdrop)) { $0.resizable().scaledToFill() }
+                    placeholder: { Color.clear }
+                LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.2), .black.opacity(0.7)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .opacity(info.backdrop.isEmpty ? 0 : 1)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+        .task(id: featured) {
+            guard let e = featured else { info = IPTVInfo(); return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            let found = await iptvInfo(e, series: series)
+            if !Task.isCancelled { info = found }
+        }
         .task {
             let raw = await iptvList(series ? "get_series_categories" : "get_vod_categories")
             categories = raw.map { (iptvText($0["category_id"]), iptvText($0["category_name"])) }
             if selected.isEmpty {
-                selected = IPTVStore.list("recent", series: series).isEmpty ? (categories.first?.id ?? "_recent") : "_recent"
+                selected = IPTVStore.list("recent", series: series).isEmpty ? "_new" : "_recent"
             }
         }
-        .task(id: "\(selected)|\(query)") { await reload() }
+        .task(id: "\(selected)|\(query)|\(sort)") { await reload() }
         .onAppear {
             if selected == "_recent" && query.isEmpty { items = IPTVStore.list("recent", series: series) }
         }
@@ -726,31 +802,61 @@ private struct IPTVLibraryView: View {
 
     private func reload() async {
         let search = query.trimmingCharacters(in: .whitespaces)
-        if search.count < 2 {
-            if selected.isEmpty { return }
-            if selected.hasPrefix("_") {
-                items = IPTVStore.list(String(selected.dropFirst()), series: series)
-                loading = false
-                return
-            }
-        } else {
-            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-        }
+        let searching = search.count >= 2
+        if selected.isEmpty && !searching { return }
+        if searching { do { try await Task.sleep(for: .milliseconds(500)) } catch { return } }
         loading = true; items = []
-        let raw = await iptvList(series ? "get_series" : "get_vod_streams",
-                                 category: search.count < 2 ? selected : nil)
-        if Task.isCancelled { return }
-        var seen = Set<String>()
         var result: [IPTVEntry] = []
-        for x in raw {
-            let id = iptvText(x[series ? "series_id" : "stream_id"]), name = iptvText(x["name"])
-            if search.count >= 2 && !name.localizedStandardContains(search) { continue }
-            guard !id.isEmpty, seen.insert(id).inserted else { continue }
-            result.append(IPTVEntry(id: id, name: name, poster: x[series ? "cover" : "stream_icon"] as? String))
-            if search.count >= 2 && result.count == 100 { break }
+        if !searching && (selected == "_recent" || selected == "_fav") {
+            result = IPTVStore.list(String(selected.dropFirst()), series: series)
+        } else {
+            let all = searching || selected.hasPrefix("_")
+            let raw = await iptvList(series ? "get_series" : "get_vod_streams", category: all ? nil : selected)
+            var seen = Set<String>()
+            for x in raw {
+                let id = iptvText(x[series ? "series_id" : "stream_id"]), name = iptvText(x["name"])
+                if searching && !name.localizedStandardContains(search) { continue }
+                guard !id.isEmpty, seen.insert(id).inserted else { continue }
+                result.append(IPTVEntry(id: id, name: name, poster: x[series ? "cover" : "stream_icon"] as? String,
+                                        rating: Double(iptvText(x["rating"])),
+                                        added: Double(iptvText(x[series ? "last_modified" : "added"]))))
+            }
+        }
+        if !searching && selected == "_new" {
+            result = Array(result.sorted { ($0.added ?? 0) > ($1.added ?? 0) }.prefix(100))
+        }
+        if !searching && selected == "_trend" { result = await trending(result) }
+        if Task.isCancelled { return }
+        let stored = !searching && ["_recent", "_fav", "_trend"].contains(selected)
+        if sort == "name" {
+            result = result.map { (iptvTitle($0.name), $0) }
+                .sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }.map { $0.1 }
+        } else if sort == "rating" {
+            result.sort { ($0.rating ?? 0) > ($1.rating ?? 0) }
+        } else if !stored {
+            result.sort { ($0.added ?? 0) > ($1.added ?? 0) }
         }
         items = result
+        featured = result.first
         loading = false
+    }
+
+    /// De trending titels van deze week die ook bij je provider staan.
+    private func trending(_ all: [IPTVEntry]) async -> [IPTVEntry] {
+        var wanted: [String] = []
+        for page in 1...3 {
+            let url = "https://api.themoviedb.org/3/trending/\(series ? "tv" : "movie")/week?language=en-US&page=\(page)&api_key=\(TMDBService.apiKey)"
+            let json = await MediaServerService.json(url) as? [String: Any]
+            for r in json?["results"] as? [[String: Any]] ?? [] {
+                wanted.append(iptvKey(r[series ? "name" : "title"] as? String ?? ""))
+            }
+        }
+        var byTitle: [String: IPTVEntry] = [:]
+        for e in all {
+            let key = iptvKey(iptvTitle(e.name))
+            if byTitle[key] == nil { byTitle[key] = e }
+        }
+        return wanted.compactMap { byTitle[$0] }
     }
 }
 
@@ -770,6 +876,7 @@ private struct IPTVPoster: View {
     let entry: IPTVEntry
     let series: Bool
     @ObservedObject var cinemeta: CinemetaService
+    let onFocus: () -> Void
     @FocusState private var focused: Bool
     @State private var poster: String?
 
@@ -780,11 +887,22 @@ private struct IPTVPoster: View {
             PosterCard(item: MediaItem(id: "iptv" + entry.id, name: iptvTitle(entry.name), type: series ? "series" : "movie",
                                        poster: poster ?? entry.poster, background: nil, description: nil, releaseInfo: nil,
                                        imdbRating: nil, genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil),
-                       isFocused: focused)
+                       isFocused: focused, size: CGSize(width: 200, height: 297))
+                .overlay(alignment: .topTrailing) {
+                    if let r = entry.rating, r > 0 {
+                        Text(String(format: "★ %.1f", r)).font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(6).background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8)).padding(8)
+                    }
+                }
         }
         .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($focused)
+        .onChange(of: focused) { _, now in if now { onFocus() } }
+        .overlay(alignment: .bottom) {
+            Text(iptvTitle(entry.name)).font(.caption2).lineLimit(1)
+                .frame(width: 200).offset(y: 30)
+        }
         .task {
             // Dezelfde posters als in de rest van de app, alleen bij een exacte titel.
             let title = iptvTitle(entry.name)

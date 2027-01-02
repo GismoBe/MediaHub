@@ -672,7 +672,8 @@ struct PosterRow: View {
                         MHPosterLink(item: item, cinemeta: cinemeta, badge: badges[item.id], expands: true)
                     }
                 }
-                .padding(.horizontal, 40)
+                .padding(.leading, 40)
+                .padding(.trailing, 460)
                 .padding(.vertical, 30)
             }
             .scrollClipDisabled()
@@ -707,6 +708,7 @@ struct PosterCard: View {
     var isFocused: Bool = false
     var badge: String? = nil
     var expands: Bool = false
+    var size: CGSize? = nil
 
     private var isWide: Bool {
         #if os(tvOS)
@@ -723,7 +725,7 @@ struct PosterCard: View {
 
     private var cardWidth: CGFloat {
         if isWide { return 700 }
-        return posterWidth
+        return size?.width ?? posterWidth
     }
 
     private var posterWidth: CGFloat {
@@ -790,7 +792,7 @@ struct PosterCard: View {
                         .padding(12)
                 )
         }
-        .frame(width: cardWidth, height: cardHeight)
+        .frame(width: cardWidth, height: size?.height ?? cardHeight)
         .overlay(alignment: .bottom) {
             VStack(alignment: isWide ? .leading : .center, spacing: 6) {
                 if isWide {
