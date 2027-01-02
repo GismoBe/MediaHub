@@ -29,6 +29,8 @@ struct MediaDetailView: View {
     @AppStorage("subtitlesLanguage") private var subtitlesLanguage: String = "Off"
     @AppStorage("useOpenSubtitlesAddon") private var useOpenSubtitlesAddon: Bool = true
     @AppStorage("alwaysUseVLC") private var alwaysUseVLC: Bool = false
+    /// Eigen spelerkeuze voor IPTV; leeg = zoals in Instellingen.
+    @AppStorage("iptv_player") private var iptvPlayer = ""
     @State private var detailedItem: MediaItem?
     @State private var tmdbCast: [TMDBCastMember] = []
     @State private var castFailed = false
@@ -641,7 +643,11 @@ struct MediaDetailView: View {
 
     private func playStream(urlString: String, title: String) {
         // IPTV blijft apart: niet in 'Verder kijken' op Home.
-        if iptvID == nil { hubStore.markAsWatched(current) }
+        if iptvID == nil {
+            hubStore.markAsWatched(current)
+        } else {
+            IPTVStore.markPlayed(series: current.type == "series")
+        }
         activeProgressKey = current.id
         if current.type == "series" {
             activeProgressKey += ":\(selectedSeason):\(selectedEpisode)"
@@ -663,7 +669,7 @@ struct MediaDetailView: View {
         PlayerRouter.play(
             urlString: finalURLString,
             title: title,
-            engine: alwaysUseVLC ? .vlc : selectedPlayer,
+            engine: (iptvID == nil ? nil : VideoPlayerType(rawValue: iptvPlayer)) ?? (alwaysUseVLC ? .vlc : selectedPlayer),
             openURL: openURL,
             onOpenInternal: { url in
                 activeStreamURL = url
