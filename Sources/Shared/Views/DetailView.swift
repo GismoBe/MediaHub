@@ -3,6 +3,8 @@ import SwiftUI
 struct MediaDetailView: View {
     let item: MediaItem
     @ObservedObject var cinemeta: CinemetaService
+    /// Gezet als de pagina vanuit de IPTV-tabs komt: dan alleen die bron.
+    var iptvID: String? = nil
     @EnvironmentObject var hubStore: MediaHubStore
     @EnvironmentObject var sourcesStore: StreamingSourcesStore
     @StateObject private var downloadManager = DownloadManager.shared
@@ -544,6 +546,15 @@ struct MediaDetailView: View {
     private func loadStreams() async {
         isLoadingStreams = true
         defer { isLoadingStreams = false }
+        if let iptvID {
+            fetchedStreams = await MediaServerService.iptvStreams(
+                title: current.name,
+                season: current.type == "series" ? selectedSeason : nil,
+                episode: current.type == "series" ? selectedEpisode : nil,
+                id: iptvID)
+            await loadSubtitleList()
+            return
+        }
         fetchedStreams = await StreamFetcherService.fetchStreams(
             type: current.type,
             imdbId: current.id,
@@ -588,8 +599,13 @@ struct MediaDetailView: View {
                   ($0.season ?? 0, $0.episode ?? 0) > (selectedSeason, selectedEpisode)
               }),
               let season = next.season, let episode = next.episode else { return }
-        let streams = await MediaServerService.fetchOwnServerStreams(
-            title: current.name, season: season, episode: episode, store: sourcesStore)
+        let streams: [FetchedStream]
+        if let iptvID {
+            streams = await MediaServerService.iptvStreams(title: current.name, season: season, episode: episode, id: iptvID)
+        } else {
+            streams = await MediaServerService.fetchOwnServerStreams(
+                title: current.name, season: season, episode: episode, store: sourcesStore)
+        }
         if !streams.isEmpty { upNext = (season, episode, streams) }
     }
 

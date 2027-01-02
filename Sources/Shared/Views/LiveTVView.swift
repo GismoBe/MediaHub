@@ -252,22 +252,38 @@ private struct LivePlayer: View {
 private struct MiniPlayer: View {
     let url: URL
     @State private var engine: AetherEngine?
+    @State private var failed = false
 
     var body: some View {
         ZStack {
             Color.black
-            if let engine { AetherPlayerSurface(engine: engine) } else { ProgressView() }
+            if let engine { AetherPlayerSurface(engine: engine) }
+            else if failed { Text("Geen voorbeeld").font(.caption).foregroundStyle(.secondary) }
+            else { ProgressView() }
         }
-        .task {
+        .task { await start() }
+        .onDisappear { engine?.stop(); engine = nil }
+    }
+
+    /// Twee pogingen: sommige providers geven de vorige verbinding pas na even vrij.
+    private func start() async {
+        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+        for attempt in 1...2 {
             do {
-                try await Task.sleep(for: .seconds(1))
                 let e = try AetherEngine()
                 engine = e
                 try await e.load(url: url, startPosition: nil, options: LoadOptions())
                 if Task.isCancelled { e.stop() } else { e.play() }
-            } catch {}
+                return
+            } catch {
+                engine?.stop(); engine = nil
+                if Task.isCancelled { return }
+                if attempt == 1 {
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                }
+            }
         }
-        .onDisappear { engine?.stop(); engine = nil }
+        failed = true
     }
 }
 
@@ -287,7 +303,7 @@ private struct LiveRowStyle: ButtonStyle {
     }
 }
 
-struct LiveTVView: View {
+private struct LiveChannelsView: View {
     @ObservedObject private var model = LiveTVModel.shared
     @AppStorage("live_refresh") private var refreshHours = 6
     @AppStorage("live_mode") private var mode = "xtream"
@@ -440,7 +456,17 @@ struct LiveTVView: View {
                                 }
                                 .task(id: model.stamp) { await model.loadEPG(ch) }
                         }
-                    }.padding(12)
+                    }
+                    .padding(12)
+                    .padding(.top, 28)
+                }
+                // Zachte vervaging in plaats van een harde snede onder het voorbeeld.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 40)
+                        Color.black
+                    }
                 }
             }
             .focusSection()
@@ -520,4 +546,166 @@ struct LiveTVView: View {
         .frame(height: 60)
     }
 }
+// MARK: Tabs Live TV / Series / Films
+
+struct LiveTVView: View {
+    @State private var tab = 0
+    @StateObject private var cinemeta = CinemetaService()
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Picker("", selection: $tab) {
+                Text("Live TV").tag(0); Text("Series").tag(1); Text("Films").tag(2)
+            }
+            .pickerStyle(.segmented).frame(width: 700).focusSection()
+            switch tab {
+            case 1: IPTVLibraryView(series: true, cinemeta: cinemeta).id(1)
+            case 2: IPTVLibraryView(series: false, cinemeta: cinemeta).id(2)
+            default: LiveChannelsView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+private struct IPTVEntry: Identifiable {
+    let id: String, name: String, poster: String?
+}
+
+/// Xtream-aanroep met de inloggegevens van Live TV.
+private func iptvList(_ action: String, category: String? = nil) async -> [[String: Any]] {
+    let d = UserDefaults.standard
+    var base = (d.string(forKey: "live_address") ?? "").trimmingCharacters(in: .whitespaces)
+    if !base.contains("://") { base = "http://" + base }
+    while base.hasSuffix("/") { base.removeLast() }
+    guard var c = URLComponents(string: base + "/player_api.php") else { return [] }
+    c.queryItems = [.init(name: "username", value: d.string(forKey: "live_user")),
+                    .init(name: "password", value: d.string(forKey: "live_pass")),
+                    .init(name: "action", value: action)]
+    if let category { c.queryItems?.append(.init(name: "category_id", value: category)) }
+    guard let url = c.url, let (data, _) = try? await URLSession.shared.data(from: url) else { return [] }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+}
+
+private func iptvText(_ v: Any?) -> String { v.map { "\($0)" } ?? "" }
+
+private struct IPTVLibraryView: View {
+    let series: Bool
+    @ObservedObject var cinemeta: CinemetaService
+    @State private var categories: [(id: String, name: String)] = []
+    @State private var selected = ""
+    @State private var items: [IPTVEntry] = []
+    @State private var loading = true
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 30) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(categories, id: \.id) { c in
+                        Button { selected = c.id } label: {
+                            Text(c.name).font(.caption).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(LiveRowStyle(selected: selected == c.id))
+                    }
+                }.padding(12)
+            }
+            .frame(width: 440).focusSection()
+
+            ScrollView {
+                if loading { ProgressView() }
+                else if items.isEmpty { Text("Niets gevonden. Dit werkt alleen met een Xtream-login.").foregroundStyle(.secondary) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 30)], spacing: 40) {
+                    ForEach(items) { e in IPTVPoster(entry: e, series: series, cinemeta: cinemeta) }
+                }.padding(30)
+            }
+            .focusSection()
+        }
+        .padding(.horizontal, 40)
+        .task {
+            let raw = await iptvList(series ? "get_series_categories" : "get_vod_categories")
+            categories = raw.map { (iptvText($0["category_id"]), iptvText($0["category_name"])) }
+            selected = categories.first?.id ?? ""
+            if selected.isEmpty { loading = false }
+        }
+        .task(id: selected) {
+            guard !selected.isEmpty else { return }
+            loading = true; items = []
+            let raw = await iptvList(series ? "get_series" : "get_vod_streams", category: selected)
+            if Task.isCancelled { return }
+            var seen = Set<String>()
+            items = raw.compactMap { x in
+                let id = iptvText(x[series ? "series_id" : "stream_id"])
+                guard !id.isEmpty, seen.insert(id).inserted else { return nil }
+                return IPTVEntry(id: id, name: iptvText(x["name"]),
+                                 poster: x[series ? "cover" : "stream_icon"] as? String)
+            }
+            loading = false
+        }
+    }
+}
+
+private struct IPTVPoster: View {
+    let entry: IPTVEntry
+    let series: Bool
+    @ObservedObject var cinemeta: CinemetaService
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationLink {
+            IPTVDetail(entry: entry, series: series, cinemeta: cinemeta)
+        } label: {
+            PosterCard(item: MediaItem(id: "iptv" + entry.id, name: entry.name, type: series ? "series" : "movie",
+                                       poster: entry.poster, background: nil, description: nil, releaseInfo: nil,
+                                       imdbRating: nil, genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil),
+                       isFocused: focused)
+        }
+        .buttonStyle(MHFlatButtonStyle())
+        .mhDisableNativeFocusEffect()
+        .focused($focused)
+    }
+}
+
+/// Zoekt de IPTV-titel op en opent daarna de gewone detailpagina.
+private struct IPTVDetail: View {
+    let entry: IPTVEntry
+    let series: Bool
+    @ObservedObject var cinemeta: CinemetaService
+    private var name: String { entry.name }
+    @State private var match: MediaItem?
+    @State private var missing = false
+
+    var body: some View {
+        if let match {
+            MediaDetailView(item: match, cinemeta: cinemeta, iptvID: entry.id)
+        } else {
+            VStack(spacing: 20) {
+                if missing { Text("Geen informatie gevonden voor \(name)") } else { ProgressView() }
+                Button("Opnieuw zoeken") { Task { await find() } }.opacity(missing ? 1 : 0)
+            }
+            .task { await find() }
+        }
+    }
+
+    private func find() async {
+        missing = false
+        var title = name
+        for pattern in ["^\\s*[A-Z0-9+]{2,5}\\s*(\\||:| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
+                        "\\b(4K|UHD|FHD|HD|2160p|1080p|720p)\\b", "( -)?\\s+(19|20)\\d\\d\\s*$"] {
+            title = title.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        title = title.trimmingCharacters(in: .whitespaces)
+        let year = name.range(of: "(19|20)\\d\\d(?=\\)?\\s*$)", options: .regularExpression).map { String(name[$0]) }
+        let found = await cinemeta.search(query: title).filter { $0.type == (series ? "series" : "movie") }
+        let exact = found.filter { $0.name.caseInsensitiveCompare(title) == .orderedSame }
+        match = exact.first { year != nil && ($0.releaseInfo ?? "").hasPrefix(year ?? "") } ?? exact.first ?? found.first
+        // Film zonder match: toch afspelen, met alleen naam en cover van de provider.
+        if match == nil && !series {
+            match = MediaItem(id: "iptv" + entry.id, name: title, type: "movie", poster: entry.poster,
+                              background: nil, description: nil, releaseInfo: year, imdbRating: nil,
+                              genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil)
+        }
+        missing = match == nil
+    }
+}
+
 #endif
