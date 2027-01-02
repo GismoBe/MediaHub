@@ -128,7 +128,6 @@ enum MediaServerService {
     static func fetchOwnServerStreams(title: String, season: Int?, episode: Int?,
                                       store: StreamingSourcesStore) async -> [FetchedStream] {
         var results: [FetchedStream] = []
-        async let iptv = iptvStreams(title: title, season: season, episode: episode)
         let plex = clean(store.plexURL)
         if !plex.isEmpty { results += await plexStreams(server: plex, title: title, season: season, episode: episode) }
         let jellyfin = clean(store.jellyfinURL)
@@ -139,7 +138,6 @@ enum MediaServerService {
             results.append(stream(id: "webdav_" + title, provider: "WebDAV", name: title + ".mkv",
                                   url: "\(webdav)/\(file).mkv", bytes: nil))
         }
-        results += await iptv
         return results
     }
 }
@@ -197,7 +195,18 @@ extension MediaServerService {
 
         let wanted = plainTitle(title)
         guard picked != nil || !wanted.isEmpty else { return [] }
-        let all = await call(season == nil ? "get_vod_streams" : "get_series") as? [[String: Any]] ?? []
+        // Gekozen titel: meteen die ene opvragen, zonder de hele lijst te downloaden.
+        var all: [[String: Any]] = []
+        if let picked, season == nil {
+            let info = await call("get_vod_info", [.init(name: "vod_id", value: picked)]) as? [String: Any]
+            let movie = info?["movie_data"] as? [String: Any]
+            all = [["stream_id": picked, "name": title,
+                    "container_extension": text(movie?["container_extension"])]]
+        } else if let picked {
+            all = [["series_id": picked, "name": title]]
+        } else {
+            all = await call(season == nil ? "get_vod_streams" : "get_series") as? [[String: Any]] ?? []
+        }
         let hits = all.filter {
             if let picked { return text($0[season == nil ? "stream_id" : "series_id"]) == picked }
             return plainTitle(text($0["name"])) == wanted
