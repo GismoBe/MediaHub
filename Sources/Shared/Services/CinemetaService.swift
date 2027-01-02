@@ -78,13 +78,21 @@ class CinemetaService: ObservableObject {
     }
 
     private func fetchCatalog(type: String) async -> [MediaItem]? {
-        guard let url = URL(string: "https://v3-cinemeta.strem.io/catalog/\(type)/top.json") else {
+        guard let first = await catalogPage(type: type, skip: 0) else { return nil }
+        let more = await catalogPage(type: type, skip: first.count) ?? []
+        var seen = Set<String>()
+        return (first + more).filter { seen.insert($0.id).inserted }
+    }
+
+    private func catalogPage(type: String, skip: Int) async -> [MediaItem]? {
+        let page = skip > 0 ? "/skip=\(skip)" : ""
+        guard let url = URL(string: "https://v3-cinemeta.strem.io/catalog/\(type)/top\(page).json") else {
             return nil
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let decoded = try JSONDecoder().decode(CinemetaResponse.self, from: data)
-            return Array(decoded.metas.prefix(20))
+            return decoded.metas
         } catch {
             print("Cinemeta error (\(type)): \(error)")
             return nil
