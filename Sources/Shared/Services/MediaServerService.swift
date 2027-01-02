@@ -161,7 +161,7 @@ extension MediaServerService {
     /// "NL| Titel (2023) [4K]" wordt "titel".
     private static func plainTitle(_ name: String) -> String {
         var t = name
-        for pattern in ["^\\s*[A-Z0-9+]{2,5}\\s*(\\||:| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
+        for pattern in ["^\\s*[A-Z0-9+]{2,8}\\s*(\\p{So}|[|¦｜ǀ❘:]| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
                         "\\b(4K|UHD|FHD|HD|2160p|1080p|720p)\\b", "( -)?\\s+(19|20)\\d\\d\\s*$"] {
             t = t.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
         }
