@@ -589,6 +589,22 @@ private func iptvList(_ action: String, category: String? = nil) async -> [[Stri
 
 private func iptvText(_ v: Any?) -> String { v.map { "\($0)" } ?? "" }
 
+/// Afleveringen van één serie, per seizoen.
+private func iptvList2(_ seriesID: String) async -> [String: Any] {
+    let d = UserDefaults.standard
+    var base = (d.string(forKey: "live_address") ?? "").trimmingCharacters(in: .whitespaces)
+    if !base.contains("://") { base = "http://" + base }
+    while base.hasSuffix("/") { base.removeLast() }
+    guard var c = URLComponents(string: base + "/player_api.php") else { return [:] }
+    c.queryItems = [.init(name: "username", value: d.string(forKey: "live_user")),
+                    .init(name: "password", value: d.string(forKey: "live_pass")),
+                    .init(name: "action", value: "get_series_info"),
+                    .init(name: "series_id", value: seriesID)]
+    guard let url = c.url, let (data, _) = try? await URLSession.shared.data(from: url),
+          let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [:] }
+    return json["episodes"] as? [String: Any] ?? [:]
+}
+
 private struct IPTVLibraryView: View {
     let series: Bool
     @ObservedObject var cinemeta: CinemetaService
@@ -614,7 +630,7 @@ private struct IPTVLibraryView: View {
             ScrollView {
                 if loading { ProgressView() }
                 else if items.isEmpty { Text("Niets gevonden. Dit werkt alleen met een Xtream-login.").foregroundStyle(.secondary) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 30)], spacing: 40) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 290, maximum: 290), spacing: 44)], spacing: 60) {
                     ForEach(items) { e in IPTVPoster(entry: e, series: series, cinemeta: cinemeta) }
                 }.padding(30)
             }
@@ -696,13 +712,27 @@ private struct IPTVDetail: View {
         title = title.trimmingCharacters(in: .whitespaces)
         let year = name.range(of: "(19|20)\\d\\d(?=\\)?\\s*$)", options: .regularExpression).map { String(name[$0]) }
         let found = await cinemeta.search(query: title).filter { $0.type == (series ? "series" : "movie") }
-        let exact = found.filter { $0.name.caseInsensitiveCompare(title) == .orderedSame }
-        match = exact.first { year != nil && ($0.releaseInfo ?? "").hasPrefix(year ?? "") } ?? exact.first ?? found.first
-        // Film zonder match: toch afspelen, met alleen naam en cover van de provider.
-        if match == nil && !series {
-            match = MediaItem(id: "iptv" + entry.id, name: title, type: "movie", poster: entry.poster,
+        let plain: (String) -> String = { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber } }
+        let exact = found.filter { plain($0.name) == plain(title) }
+        match = exact.first { year != nil && ($0.releaseInfo ?? "").hasPrefix(year ?? "") } ?? exact.first
+        // Geen exacte match: liever de gegevens van de provider dan die van een andere titel.
+        if match == nil {
+            var episodes: [CinemetaEpisode] = []
+            if series {
+                let info = await iptvList2(entry.id)
+                for (key, value) in info {
+                    for x in value as? [[String: Any]] ?? [] {
+                        guard let s = Int(key), let e = Int(iptvText(x["episode_num"])) else { continue }
+                        episodes.append(CinemetaEpisode(id: iptvText(x["id"]), title: iptvText(x["title"]), name: nil,
+                                                        season: s, episode: e, released: nil, overview: nil, thumbnail: nil))
+                    }
+                }
+                episodes.sort { ($0.season ?? 0, $0.episode ?? 0) < ($1.season ?? 0, $1.episode ?? 0) }
+                if episodes.isEmpty { missing = true; return }
+            }
+            match = MediaItem(id: "iptv" + entry.id, name: title, type: series ? "series" : "movie", poster: entry.poster,
                               background: nil, description: nil, releaseInfo: year, imdbRating: nil,
-                              genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil)
+                              genres: nil, runtime: nil, cast: nil, videos: series ? episodes : nil, trailers: nil)
         }
         missing = match == nil
     }

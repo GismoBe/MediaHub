@@ -187,7 +187,9 @@ struct MediaDetailView: View {
 
                             HStack(spacing: 14) {
                                 Button {
-                                    if let best = fetchedStreams.first {
+                                    if fetchedStreams.isEmpty && iptvID != nil {
+                                        Task { await playNow() }
+                                    } else if let best = fetchedStreams.first {
                                         let playTitle = current.type == "series"
                                             ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)"
                                             : current.name
@@ -310,7 +312,7 @@ struct MediaDetailView: View {
                                                 selectedEpisode = epNum
                                                 episodeChosen = true
                                                 fetchedStreams = []
-                                                Task { await loadStreams() }
+                                                Task { if iptvID == nil { await loadStreams() } else { await playNow() } }
                                             } label: {
                                                 EpisodeCardView(
                                                     episode: ep,
@@ -541,6 +543,15 @@ struct MediaDetailView: View {
         #else
         76
         #endif
+    }
+
+    /// IPTV: ophalen en meteen afspelen.
+    private func playNow() async {
+        guard !isLoadingStreams else { return }
+        await loadStreams()
+        guard let stream = fetchedStreams.first else { return }
+        playStream(urlString: stream.url, title: current.type == "series"
+            ? "\(current.name) · S\(selectedSeason)E\(selectedEpisode)" : current.name)
     }
 
     private func loadStreams() async {
