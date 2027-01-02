@@ -558,6 +558,7 @@ struct LiveTVView: View {
                 Text("Live TV").tag(0); Text("Series").tag(1); Text("Films").tag(2)
             }
             .pickerStyle(.segmented).frame(width: 700).focusSection()
+            if tab != 0 { Text("IPTV-versie 3").font(.caption2).foregroundStyle(.secondary) }
             switch tab {
             case 1: IPTVLibraryView(series: true, cinemeta: cinemeta).id(1)
             case 2: IPTVLibraryView(series: false, cinemeta: cinemeta).id(2)
@@ -660,24 +661,43 @@ private struct IPTVLibraryView: View {
     }
 }
 
+/// "MULTI ┃ Titel (2026) [4K]" wordt "Titel".
+private func iptvTitle(_ name: String) -> String {
+    var t = name
+    for pattern in ["^\\s*[A-Z0-9+]{2,8}\\s*(\\p{So}|[|¦｜ǀ❘:]| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
+                    "\\b(4K|UHD|FHD|HD|2160p|1080p|720p)\\b", "( -)?\\s+(19|20)\\d\\d\\s*$"] {
+        t = t.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+    }
+    return t.trimmingCharacters(in: .whitespaces)
+}
+
 private struct IPTVPoster: View {
     let entry: IPTVEntry
     let series: Bool
     @ObservedObject var cinemeta: CinemetaService
     @FocusState private var focused: Bool
+    @State private var poster: String?
 
     var body: some View {
         NavigationLink {
             IPTVDetail(entry: entry, series: series, cinemeta: cinemeta)
         } label: {
-            PosterCard(item: MediaItem(id: "iptv" + entry.id, name: entry.name, type: series ? "series" : "movie",
-                                       poster: entry.poster, background: nil, description: nil, releaseInfo: nil,
+            PosterCard(item: MediaItem(id: "iptv" + entry.id, name: iptvTitle(entry.name), type: series ? "series" : "movie",
+                                       poster: poster ?? entry.poster, background: nil, description: nil, releaseInfo: nil,
                                        imdbRating: nil, genres: nil, runtime: nil, cast: nil, videos: nil, trailers: nil),
                        isFocused: focused)
         }
         .buttonStyle(MHFlatButtonStyle())
         .mhDisableNativeFocusEffect()
         .focused($focused)
+        .task {
+            // Dezelfde posters als in de rest van de app, alleen bij een exacte titel.
+            let title = iptvTitle(entry.name)
+            let found = await cinemeta.search(query: title)
+            poster = found.first {
+                $0.type == (series ? "series" : "movie") && $0.name.caseInsensitiveCompare(title) == .orderedSame
+            }?.poster
+        }
     }
 }
 
@@ -704,12 +724,7 @@ private struct IPTVDetail: View {
 
     private func find() async {
         missing = false
-        var title = name
-        for pattern in ["^\\s*[A-Z0-9+]{2,5}\\s*(\\||:| - )\\s*", "\\([^)]*\\)|\\[[^\\]]*\\]",
-                        "\\b(4K|UHD|FHD|HD|2160p|1080p|720p)\\b", "( -)?\\s+(19|20)\\d\\d\\s*$"] {
-            title = title.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
-        }
-        title = title.trimmingCharacters(in: .whitespaces)
+        let title = iptvTitle(name)
         let year = name.range(of: "(19|20)\\d\\d(?=\\)?\\s*$)", options: .regularExpression).map { String(name[$0]) }
         let found = await cinemeta.search(query: title).filter { $0.type == (series ? "series" : "movie") }
         let plain: (String) -> String = { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber } }
@@ -723,8 +738,14 @@ private struct IPTVDetail: View {
                 for (key, value) in info {
                     for x in value as? [[String: Any]] ?? [] {
                         guard let s = Int(key), let e = Int(iptvText(x["episode_num"])) else { continue }
-                        episodes.append(CinemetaEpisode(id: iptvText(x["id"]), title: iptvText(x["title"]), name: nil,
-                                                        season: s, episode: e, released: nil, overview: nil, thumbnail: nil))
+                        let extra = x["info"] as? [String: Any]
+                        // "MULTI ┃ Serie (2026) - S01E01 - Naam" wordt "Naam".
+                        let label = iptvText(x["title"]).replacingOccurrences(
+                            of: "^.*S\\d+\\s*E\\d+\\s*(- )?", with: "", options: .regularExpression)
+                        episodes.append(CinemetaEpisode(id: iptvText(x["id"]), title: label, name: nil,
+                                                        season: s, episode: e, released: extra?["releasedate"] as? String,
+                                                        overview: extra?["plot"] as? String,
+                                                        thumbnail: extra?["movie_image"] as? String))
                     }
                 }
                 episodes.sort { ($0.season ?? 0, $0.episode ?? 0) < ($1.season ?? 0, $1.episode ?? 0) }

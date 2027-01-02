@@ -203,7 +203,7 @@ struct MediaDetailView: View {
                                         accent: theme.accent
                                     )
                                 }
-                                .disabled(fetchedStreams.isEmpty)
+                                .disabled(fetchedStreams.isEmpty && iptvID == nil)
                                 .buttonStyle(MHFlatButtonStyle())
 
                                 MHRoundButton(icon: hubStore.isInMyList(current) ? "heart.fill" : "heart") {
@@ -341,7 +341,10 @@ struct MediaDetailView: View {
                             }
                         }
 
-                        VStack(alignment: .leading, spacing: 14) {
+                        if iptvID != nil {
+                            if isLoadingStreams { ProgressView().tint(theme.accent).padding(.horizontal, 40) }
+                        } else {
+                            VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 10) {
                                 MHSectionTitle(title: current.type == "series" && !episodeChosen ? tr("Choose an episode to see streams") : "STREAMS",
                                                detail: current.type == "series" && episodeChosen ? "S\(selectedSeason) · E\(selectedEpisode)" : "")
@@ -401,6 +404,7 @@ struct MediaDetailView: View {
                                 .scrollClipDisabled()
                                     .padding(.vertical, 12)
                             }
+                        }
                         }
 
                         if castFailed {
@@ -500,8 +504,12 @@ struct MediaDetailView: View {
                     selectedEpisode = last.episode
                 }
             }
+            else if iptvID != nil {
+                selectedSeason = availableSeasons.first ?? 1
+                selectedEpisode = episodesForSelectedSeason.first?.episode ?? 1
+            }
             async let castLoad = TMDBService.fetchCast(imdbId: item.id, type: item.type)
-            async let streamsLoad: Void = item.type == "series" ? () : loadStreams()
+            async let streamsLoad: Void = item.type == "series" || iptvID != nil ? () : loadStreams()
             let cast = await castLoad
             tmdbCast = cast ?? []
             castFailed = cast == nil
@@ -632,7 +640,8 @@ struct MediaDetailView: View {
     }
 
     private func playStream(urlString: String, title: String) {
-        hubStore.markAsWatched(current)
+        // IPTV blijft apart: niet in 'Verder kijken' op Home.
+        if iptvID == nil { hubStore.markAsWatched(current) }
         activeProgressKey = current.id
         if current.type == "series" {
             activeProgressKey += ":\(selectedSeason):\(selectedEpisode)"
